@@ -406,12 +406,30 @@ class BootstrapInstaller(private val context: Context) {
     }
 
     private fun ensureRuntimeDirectories() {
+        ensureWorkingAptMirror()
         val tmpDir = File(prefixDir, "tmp")
         if (!tmpDir.exists()) {
             tmpDir.mkdirs()
         }
         if (!homeDir.exists()) {
             homeDir.mkdirs()
+        }
+    }
+
+    private fun ensureWorkingAptMirror() {
+        runCatching {
+            val sourcesList = File(prefixDir, "etc/apt/sources.list")
+            val current = if (sourcesList.isFile) sourcesList.readText(Charsets.UTF_8) else ""
+            val usesDefaultMirror = current.isBlank() ||
+                current.contains("packages-cf.termux.dev") ||
+                current.contains("packages.termux.dev") ||
+                current.contains("packages-cf.termux.org") ||
+                current.contains("packages.termux.org") ||
+                current.contains("termux.net")
+            if (usesDefaultMirror) {
+                sourcesList.parentFile?.mkdirs()
+                sourcesList.writeText("$DEFAULT_APT_MIRROR\n", Charsets.UTF_8)
+            }
         }
     }
 
@@ -440,6 +458,8 @@ class BootstrapInstaller(private val context: Context) {
     }
 
     companion object {
+        private const val DEFAULT_APT_MIRROR =
+            "deb https://mirror.csclub.uwaterloo.ca/termux/termux-main stable main"
         private const val SYMLINK_DELIMITER = "←"
         private const val MODE_RWX_USER = 0x1C0 // 0700 (rwx------)
         private const val GITHUB_LATEST_RELEASE_API =

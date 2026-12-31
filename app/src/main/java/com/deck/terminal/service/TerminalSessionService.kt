@@ -194,10 +194,8 @@ class TerminalSessionService : Service() {
             executablePath = File(prootDir, "proot").absolutePath
             args = arrayOf(
                 "proot",
-                "-b", "${prefixDir.absolutePath}:$TERMUX_PREFIX",
-                "-b", "${homeDir.absolutePath}:$TERMUX_HOME",
-                "-b", "${prefixDir.absolutePath}:$TERMUX_PREFIX_ALT",
-                "-b", "${homeDir.absolutePath}:$TERMUX_HOME_ALT",
+                "-b", "${(filesDir.parentFile ?: File(applicationInfo.dataDir)).absolutePath}:/data/data/com.termux",
+                "-b", "${(filesDir.parentFile ?: File(applicationInfo.dataDir)).absolutePath}:/data/user/0/com.termux",
                 "-w", TERMUX_HOME,
                 "$TERMUX_PREFIX/bin/bash",
                 "--noprofile",
@@ -445,8 +443,6 @@ class TerminalSessionService : Service() {
 
         private const val TERMUX_PREFIX = "/data/data/com.termux/files/usr"
         private const val TERMUX_HOME = "/data/data/com.termux/files/home"
-        private const val TERMUX_PREFIX_ALT = "/data/user/0/com.termux/files/usr"
-        private const val TERMUX_HOME_ALT = "/data/user/0/com.termux/files/home"
 
         fun startServiceIntent(context: Context): Intent {
             return Intent(context, TerminalSessionService::class.java)

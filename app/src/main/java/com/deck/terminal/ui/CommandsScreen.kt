@@ -3,6 +3,7 @@ package com.deck.terminal.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.deck.terminal.data.CommandCategories
 import com.deck.terminal.data.CommandMacro
 import com.deck.terminal.data.CommandRepository
 import com.deck.terminal.ui.theme.DeckColors
@@ -55,9 +58,18 @@ fun CommandsScreen(
     val context = LocalContext.current
     val repository = remember(context) { CommandRepository(context.applicationContext) }
     var commands by remember { mutableStateOf(repository.loadCommands()) }
+    var selectedCategory by remember { mutableStateOf(CommandCategories.ALL) }
     var editingMacro by remember { mutableStateOf<CommandMacro?>(null) }
     var showEditorDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<CommandMacro?>(null) }
+
+    val filteredCommands = remember(commands, selectedCategory) {
+        if (selectedCategory == CommandCategories.ALL) {
+            commands
+        } else {
+            commands.filter { it.category == selectedCategory }
+        }
+    }
 
     fun persist(updated: List<CommandMacro>) {
         commands = updated
@@ -78,22 +90,28 @@ fun CommandsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp)
+            ) {
                 Text(
                     text = "Команды",
                     color = DeckColors.Foreground,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp
+                    fontSize = 18.sp,
+                    maxLines = 1
                 )
                 Text(
-                    text = "Нажми на карточку для запуска в терминале",
+                    text = "Нажми для запуска в терминале",
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.SansSerif,
-                    fontSize = 12.sp
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -105,15 +123,52 @@ fun CommandsScreen(
                         editingMacro = null
                         showEditorDialog = true
                     }
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 14.dp, vertical = 9.dp)
             ) {
                 Text(
                     text = "+ Новая",
                     color = DeckColors.OnAccent,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    softWrap = false
                 )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CommandCategories.filters.forEach { category ->
+                val isSelected = category == selectedCategory
+                val chipShape = RoundedCornerShape(7.dp)
+                Box(
+                    modifier = Modifier
+                        .clip(chipShape)
+                        .background(if (isSelected) DeckColors.Accent else DeckColors.SurfaceElevated)
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) DeckColors.Accent else DeckColors.Border,
+                            shape = chipShape
+                        )
+                        .clickable { selectedCategory = category }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = category,
+                        color = if (isSelected) DeckColors.OnAccent else DeckColors.Muted,
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
 
@@ -124,7 +179,7 @@ fun CommandsScreen(
                 .background(DeckColors.Border)
         )
 
-        if (commands.isEmpty()) {
+        if (filteredCommands.isEmpty()) {
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -134,14 +189,14 @@ fun CommandsScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Список команд пуст",
+                        text = "В этой категории пусто",
                         color = DeckColors.Foreground,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Добавь частые команды через кнопку «+ Новая»",
+                        text = "Добавь команду кнопкой «+ Новая»",
                         color = DeckColors.Muted,
                         fontSize = 13.sp
                     )
@@ -155,7 +210,7 @@ fun CommandsScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(commands, key = { it.id }) { macro ->
+                items(filteredCommands, key = { it.id }) { macro ->
                     CommandCard(
                         macro = macro,
                         onRun = { onExecuteCommand(macro) },
@@ -171,10 +226,16 @@ fun CommandsScreen(
     }
 
     if (showEditorDialog) {
+        val defaultCategory = if (selectedCategory in CommandCategories.editable) {
+            selectedCategory
+        } else {
+            CommandCategories.SYSTEM
+        }
         CommandEditorDialog(
             initial = editingMacro,
+            defaultCategory = defaultCategory,
             onDismiss = { showEditorDialog = false },
-            onSave = { title, command, autoExecute ->
+            onSave = { title, command, autoExecute, category ->
                 val current = editingMacro
                 val updated = if (current == null) {
                     listOf(
@@ -182,7 +243,8 @@ fun CommandsScreen(
                             id = UUID.randomUUID().toString(),
                             title = title,
                             command = command,
-                            autoExecute = autoExecute
+                            autoExecute = autoExecute,
+                            category = category
                         )
                     ) + commands
                 } else {
@@ -191,7 +253,8 @@ fun CommandsScreen(
                             item.copy(
                                 title = title,
                                 command = command,
-                                autoExecute = autoExecute
+                                autoExecute = autoExecute,
+                                category = category
                             )
                         } else {
                             item
@@ -263,7 +326,9 @@ private fun CommandCard(
                     color = if (macro.autoExecute) DeckColors.Foreground else DeckColors.Muted,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -279,7 +344,9 @@ private fun CommandCard(
                     text = "Изм",
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.SansSerif,
-                    fontSize = 12.sp
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -322,12 +389,16 @@ private fun CommandCard(
 @Composable
 private fun CommandEditorDialog(
     initial: CommandMacro?,
+    defaultCategory: String,
     onDismiss: () -> Unit,
-    onSave: (title: String, command: String, autoExecute: Boolean) -> Unit
+    onSave: (title: String, command: String, autoExecute: Boolean, category: String) -> Unit
 ) {
     var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
     var command by remember(initial) { mutableStateOf(initial?.command.orEmpty()) }
     var autoExecute by remember(initial) { mutableStateOf(initial?.autoExecute ?: true) }
+    var category by remember(initial, defaultCategory) {
+        mutableStateOf(initial?.category ?: defaultCategory)
+    }
     val canSave = title.isNotBlank() && command.isNotBlank()
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -390,6 +461,40 @@ private fun CommandEditorDialog(
             )
 
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CommandCategories.editable.forEach { item ->
+                    val isSelected = item == category
+                    val chipShape = RoundedCornerShape(6.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(chipShape)
+                            .background(if (isSelected) DeckColors.Accent else DeckColors.SurfaceElevated)
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) DeckColors.Accent else DeckColors.Border,
+                                shape = chipShape
+                            )
+                            .clickable { category = item }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = item,
+                            color = if (isSelected) DeckColors.OnAccent else DeckColors.Muted,
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -436,7 +541,7 @@ private fun CommandEditorDialog(
                 Button(
                     onClick = {
                         if (canSave) {
-                            onSave(title.trim(), command, autoExecute)
+                            onSave(title.trim(), command, autoExecute, category)
                         }
                     },
                     enabled = canSave,

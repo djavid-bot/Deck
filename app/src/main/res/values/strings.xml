@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Deck</string>
+    <string name="notification_channel_name">Активные сессии терминала</string>
+    <string name="notification_channel_desc">Поддерживает работу процессов Deck в фоновом режиме</string>
+</resources>

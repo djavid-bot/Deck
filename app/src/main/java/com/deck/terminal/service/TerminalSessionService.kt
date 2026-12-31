@@ -1,0 +1,349 @@
+package com.deck.terminal.service
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Binder
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import com.deck.terminal.DeckApplication
+import com.deck.terminal.MainActivity
+import com.deck.terminal.R
+import com.termux.terminal.TerminalEmulator
+import com.termux.terminal.TerminalSession
+import com.termux.terminal.TerminalSessionClient
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.io.File
+
+data class SessionTabInfo(
+    val handle: String,
+    val title: String,
+    val isRunning: Boolean
+)
+
+class TerminalSessionService : Service() {
+
+    inner class LocalBinder : Binder() {
+        fun getService(): TerminalSessionService = this@TerminalSessionService
+    }
+
+    private val binder = LocalBinder()
+    private val sessions = mutableListOf<TerminalSession>()
+    private val sessionLabels = mutableMapOf<String, String>()
+    private var sessionCounter = 0
+
+    private val _sessionTabs = MutableStateFlow<List<SessionTabInfo>>(emptyList())
+    val sessionTabs: StateFlow<List<SessionTabInfo>> = _sessionTabs.asStateFlow()
+
+    private val _activeSession = MutableStateFlow<TerminalSession?>(null)
+    val activeSession: StateFlow<TerminalSession?> = _activeSession.asStateFlow()
+
+    private val _screenUpdateVersion = MutableStateFlow(0L)
+    val screenUpdateVersion: StateFlow<Long> = _screenUpdateVersion.asStateFlow()
+
+    private var onScreenUpdatedListener: (() -> Unit)? = null
+
+    private val sessionClient = object : TerminalSessionClient {
+        override fun onTextChanged(changedSession: TerminalSession) {
+            if (changedSession === _activeSession.value) {
+                _screenUpdateVersion.update { it + 1L }
+                onScreenUpdatedListener?.invoke()
+            }
+        }
+
+        override fun onTitleChanged(changedSession: TerminalSession) {
+            val dynamicTitle = changedSession.title?.trim().orEmpty()
+            if (dynamicTitle.isNotEmpty()) {
+                sessionLabels[changedSession.mHandle] = dynamicTitle
+            }
+            publishSessionTabs()
+        }
+
+        override fun onSessionFinished(finishedSession: TerminalSession) {
+            publishSessionTabs()
+            if (sessions.size > 1) {
+                closeSession(finishedSession.mHandle)
+            } else {
+                updateForegroundNotification()
+            }
+        }
+
+        override fun onCopyTextToClipboard(session: TerminalSession, text: String?) {
+            if (text.isNullOrEmpty()) return
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Deck Terminal", text))
+        }
+
+        override fun onPasteTextFromClipboard(session: TerminalSession?) {
+            val target = session ?: _activeSession.value ?: return
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val clipText = clipboard?.primaryClip
+                ?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)
+                ?.coerceToText(this@TerminalSessionService)
+                ?.toString()
+            if (!clipText.isNullOrEmpty()) {
+                target.write(clipText)
+            }
+        }
+
+        override fun onBell(session: TerminalSession) {
+            // Тихий режим без звукового сигнала
+        }
+
+        override fun onColorsChanged(session: TerminalSession) {
+            if (session === _activeSession.value) {
+                onScreenUpdatedListener?.invoke()
+            }
+        }
+
+        override fun onTerminalCursorStateChange(state: Boolean) {
+            onScreenUpdatedListener?.invoke()
+        }
+
+        override fun getTerminalCursorStyle(): Int {
+            return TerminalEmulator.DEFAULT_TERMINAL_CURSOR_STYLE
+        }
+
+        override fun logError(tag: String?, message: String?) {
+            Log.e(tag ?: TAG, message ?: "")
+        }
+
+        override fun logWarn(tag: String?, message: String?) {
+            Log.w(tag ?: TAG, message ?: "")
+        }
+
+        override fun logInfo(tag: String?, message: String?) {
+            Log.i(tag ?: TAG, message ?: "")
+        }
+
+        override fun logDebug(tag: String?, message: String?) {
+            Log.d(tag ?: TAG, message ?: "")
+        }
+
+        override fun logVerbose(tag: String?, message: String?) {
+            Log.v(tag ?: TAG, message ?: "")
+        }
+
+        override fun logStackTraceWithMessage(tag: String?, message: String?, e: Exception?) {
+            Log.e(tag ?: TAG, message ?: "", e)
+        }
+
+        override fun logStackTrace(tag: String?, e: Exception?) {
+            Log.e(tag ?: TAG, "TerminalSession exception", e)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        startForeground(NOTIFICATION_ID, buildNotification())
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_EXIT_ALL) {
+            terminateAllSessions()
+            stopForegroundCompat()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        updateForegroundNotification()
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder = binder
+
+    override fun onDestroy() {
+        terminateAllSessions()
+        super.onDestroy()
+    }
+
+    fun setOnScreenUpdatedListener(listener: (() -> Unit)?) {
+        onScreenUpdatedListener = listener
+    }
+
+    fun ensureDefaultSession(): TerminalSession {
+        return _activeSession.value ?: createNewSession()
+    }
+
+    fun createNewSession(): TerminalSession {
+        val prefixDir = File(filesDir, "usr")
+        val homeDir = File(filesDir, "home").apply { if (!exists()) mkdirs() }
+        val tmpDir = File(prefixDir, "tmp").apply { if (!exists()) mkdirs() }
+
+        val bashFile = File(prefixDir, "bin/bash")
+        val shFile = File(prefixDir, "bin/sh")
+        val shellPath = when {
+            bashFile.isFile && bashFile.canExecute() -> bashFile.absolutePath
+            shFile.isFile && shFile.canExecute() -> shFile.absolutePath
+            else -> "/system/bin/sh"
+        }
+
+        val args = if (shellPath.endsWith("/bash")) arrayOf("-l") else emptyArray()
+        val env = buildEnvironment(
+            prefixPath = prefixDir.absolutePath,
+            homePath = homeDir.absolutePath,
+            tmpPath = tmpDir.absolutePath
+        )
+
+        val session = TerminalSession(
+            shellPath,
+            homeDir.absolutePath,
+            args,
+            env,
+            TerminalEmulator.DEFAULT_TERMINAL_TRANSCRIPT_ROWS,
+            sessionClient
+        )
+
+        sessionCounter++
+        sessions.add(session)
+        sessionLabels[session.mHandle] = "sh-$sessionCounter"
+        _activeSession.value = session
+        publishSessionTabs()
+        updateForegroundNotification()
+        return session
+    }
+
+    fun selectSession(handle: String) {
+        val found = sessions.firstOrNull { it.mHandle == handle } ?: return
+        _activeSession.value = found
+        publishSessionTabs()
+        onScreenUpdatedListener?.invoke()
+    }
+
+    fun closeSession(handle: String) {
+        val index = sessions.indexOfFirst { it.mHandle == handle }
+        if (index == -1) return
+
+        val removed = sessions.removeAt(index)
+        sessionLabels.remove(handle)
+        if (removed.isRunning) {
+            removed.finishIfRunning()
+        }
+
+        if (sessions.isEmpty()) {
+            _activeSession.value = null
+            createNewSession()
+            return
+        }
+
+        if (_activeSession.value?.mHandle == handle) {
+            val nextIndex = index.coerceAtMost(sessions.lastIndex)
+            _activeSession.value = sessions[nextIndex]
+        }
+
+        publishSessionTabs()
+        updateForegroundNotification()
+        onScreenUpdatedListener?.invoke()
+    }
+
+    private fun terminateAllSessions() {
+        sessions.forEach { session ->
+            if (session.isRunning) {
+                session.finishIfRunning()
+            }
+        }
+        sessions.clear()
+        sessionLabels.clear()
+        _activeSession.value = null
+        _sessionTabs.value = emptyList()
+    }
+
+    private fun publishSessionTabs() {
+        _sessionTabs.value = sessions.map { session ->
+            SessionTabInfo(
+                handle = session.mHandle,
+                title = sessionLabels[session.mHandle] ?: "shell",
+                isRunning = session.isRunning
+            )
+        }
+    }
+
+    private fun buildEnvironment(
+        prefixPath: String,
+        homePath: String,
+        tmpPath: String
+    ): Array<String> {
+        val envMap = linkedMapOf(
+            "TERM" to "xterm-256color",
+            "COLORTERM" to "truecolor",
+            "HOME" to homePath,
+            "PREFIX" to prefixPath,
+            "TMPDIR" to tmpPath,
+            "PATH" to "$prefixPath/bin:$prefixPath/bin/applets:/system/bin:/system/xbin",
+            "LD_LIBRARY_PATH" to "$prefixPath/lib",
+            "LANG" to "en_US.UTF-8",
+            "LC_ALL" to "en_US.UTF-8",
+            "PS1" to "\\w \\$ ",
+            "ANDROID_ROOT" to (System.getenv("ANDROID_ROOT") ?: "/system"),
+            "ANDROID_DATA" to (System.getenv("ANDROID_DATA") ?: "/data"),
+            "EXTERNAL_STORAGE" to (System.getenv("EXTERNAL_STORAGE") ?: "/sdcard")
+        )
+        return envMap.entries.map { (k, v) -> "$k=$v" }.toTypedArray()
+    }
+
+    private fun buildNotification(): Notification {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val openPendingIntent = PendingIntent.getActivity(this, 0, openIntent, pendingFlags)
+
+        val exitIntent = Intent(this, TerminalSessionService::class.java).apply {
+            action = ACTION_EXIT_ALL
+        }
+        val exitPendingIntent = PendingIntent.getService(this, 1, exitIntent, pendingFlags)
+
+        val count = sessions.size
+        val contentText = when (count) {
+            0 -> "Окружение готово"
+            1 -> "1 активная сессия"
+            else -> "$count активных сессий"
+        }
+
+        return NotificationCompat.Builder(this, DeckApplication.SESSION_NOTIFICATION_CHANNEL_ID)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(contentText)
+            .setSmallIcon(android.R.drawable.ic_menu_manage)
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setContentIntent(openPendingIntent)
+            .addAction(0, "Завершить", exitPendingIntent)
+            .build()
+    }
+
+    private fun updateForegroundNotification() {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.notify(NOTIFICATION_ID, buildNotification())
+    }
+
+    private fun stopForegroundCompat() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+    }
+
+    companion object {
+        private const val TAG = "DeckSessionService"
+        private const val NOTIFICATION_ID = 1042
+        const val ACTION_EXIT_ALL = "com.deck.terminal.action.EXIT_ALL"
+
+        fun startServiceIntent(context: Context): Intent {
+            return Intent(context, TerminalSessionService::class.java)
+        }
+    }
+}

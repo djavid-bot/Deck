@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,13 +49,15 @@ import com.deck.terminal.ui.theme.DeckColors
 import com.termux.terminal.KeyHandler
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 
 private enum class DeckTab(val glyph: String, val label: String) {
     Terminal(">_", "Терминал"),
     Files("~/", "Файлы"),
-    Commands("#", "Команды")
+    Commands("#", "Команды"),
+    Ssh("@", "SSH")
 }
 
 @Composable
@@ -188,6 +189,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
     var terminalView by remember { mutableStateOf<TerminalView?>(null) }
     var activeTab by rememberSaveable { mutableStateOf(DeckTab.Terminal) }
     var savedFilesDir by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingSessionCommand by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -199,6 +201,24 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
 
     LaunchedEffect(service, settings.cursorStyle) {
         service.setCursorStyle(settings.cursorStyle)
+    }
+
+    LaunchedEffect(pendingSessionCommand) {
+        val pending = pendingSessionCommand ?: return@LaunchedEffect
+        val (targetHandle, command) = pending
+        repeat(40) {
+            val current = service.activeSession.value
+            if (current != null && current.mHandle == targetHandle && current.isRunning) {
+                delay(350L)
+                if (current.isRunning) {
+                    current.write(command)
+                }
+                pendingSessionCommand = null
+                return@LaunchedEffect
+            }
+            delay(100L)
+        }
+        pendingSessionCommand = null
     }
 
     DisposableEffect(service, terminalView) {
@@ -335,6 +355,25 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                 )
             }
 
+            if (activeTab == DeckTab.Ssh) {
+                SshScreen(
+                    onConnect = { sshCommand ->
+                        val newSession = service.createNewSession()
+                        pendingSessionCommand = newSession.mHandle to "$sshCommand\r"
+                        activeTab = DeckTab.Terminal
+                    },
+                    onRunCommand = { command ->
+                        val session = activeSession ?: service.ensureDefaultSession()
+                        if (session.isRunning) {
+                            session.write("$command\r")
+                        } else {
+                            pendingSessionCommand = session.mHandle to "$command\r"
+                        }
+                        activeTab = DeckTab.Terminal
+                    }
+                )
+            }
+
             if (showSettings) {
                 SettingsScreen(
                     settings = settings,
@@ -372,7 +411,7 @@ private fun DeckBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(52.dp)
         ) {
             DeckTab.entries.forEach { tab ->
                 val isSelected = tab == activeTab
@@ -386,31 +425,31 @@ private fun DeckBottomBar(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.5f)
+                                .fillMaxWidth(0.55f)
                                 .height(2.dp)
                                 .background(DeckColors.Accent)
                         )
                     }
-                    Row(
+                    Column(
                         modifier = Modifier.align(Alignment.Center),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = tab.glyph,
                             color = if (isSelected) DeckColors.Accent else DeckColors.Muted,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             maxLines = 1,
                             softWrap = false
                         )
-                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = tab.label,
                             color = if (isSelected) DeckColors.Foreground else DeckColors.Muted,
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             maxLines = 1,
                             softWrap = false
                         )

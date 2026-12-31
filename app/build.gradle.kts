@@ -26,7 +26,7 @@ android {
         @Suppress("ExpiredTargetSdkVersion")
         targetSdk = 28
         versionCode = buildNumber
-        versionName = "0.1.0-b$buildNumber"
+        versionName = "1.0.0-b$buildNumber"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

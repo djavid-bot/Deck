@@ -42,16 +42,16 @@ jobs:
           keytool -list -keystore "${{ runner.temp }}/deck.jks" -storepass "$KEYSTORE_PASS" -alias deck >/dev/null
           echo "Keystore verified successfully."
 
-      - name: Assemble Debug APK
+      - name: Assemble Release APK
         env:
           DECK_KEYSTORE_PATH: ${{ runner.temp }}/deck.jks
           DECK_KEYSTORE_PASSWORD: ${{ secrets.DECK_KEYSTORE_PASSWORD }}
-        run: gradle :app:assembleDebug -PbuildNumber=${{ github.run_number }} --no-daemon
+        run: gradle :app:assembleRelease -PbuildNumber=${{ github.run_number }} --no-daemon
 
       - name: Rename APK artifact
         run: |
-          APK_SOURCE="app/build/outputs/apk/debug/app-debug.apk"
-          APK_TARGET="Deck-v0.1.0-b${{ github.run_number }}.apk"
+          APK_SOURCE="app/build/outputs/apk/release/app-release.apk"
+          APK_TARGET="Deck-v1.0.0-b${{ github.run_number }}.apk"
           if [ ! -f "$APK_SOURCE" ]; then
             echo "Error: APK not found at $APK_SOURCE"
             exit 1
@@ -62,13 +62,13 @@ jobs:
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0-b${{ github.run_number }}
-          name: Deck v0.1.0 (Build ${{ github.run_number }})
+          tag_name: v1.0.0-b${{ github.run_number }}
+          name: Deck v1.0.0 (Build ${{ github.run_number }})
           body: |
-            Automated build of **Deck** Android terminal (`com.deck.terminal`).
+            Release build of **Deck** Android terminal (`com.deck.terminal`).
             - Target SDK: 28 (W^X execution enabled for `filesDir`)
             - Min SDK: 24 / Compile SDK: 34
             - Commit: ${{ github.sha }}
           draft: false
-          prerelease: true
-          files: Deck-v0.1.0-b${{ github.run_number }}.apk
+          prerelease: false
+          files: Deck-v1.0.0-b${{ github.run_number }}.apk

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,12 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,25 +44,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.deck.terminal.data.FileEntry
+import com.deck.terminal.data.buildTerminalCdCommand
+import com.deck.terminal.data.formatDisplayPath
+import com.deck.terminal.data.formatFileSize
+import com.deck.terminal.data.formatShortDate
+import com.deck.terminal.data.isSameFile
+import com.deck.terminal.data.loadDirectoryEntries
+import com.deck.terminal.data.readTextFileSafe
 import com.deck.terminal.ui.theme.DeckColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
-
-private const val MAX_EDITABLE_BYTES = 512L * 1024L
-
-private data class FileEntry(
-    val file: File,
-    val name: String,
-    val isDirectory: Boolean,
-    val sizeBytes: Long,
-    val lastModified: Long
-)
 
 @Composable
 fun FilesScreen(
@@ -123,7 +114,7 @@ fun FilesScreen(
         editorStatus = null
         statusBanner = null
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
+            val result: Result<String> = withContext(Dispatchers.IO) {
                 readTextFileSafe(file)
             }
             editorLoading = false
@@ -249,8 +240,7 @@ fun FilesScreen(
                             .background(DeckColors.SurfaceElevated)
                             .border(1.dp, DeckColors.BorderStrong, RoundedCornerShape(8.dp))
                             .clickable {
-                                val cdCmd = buildTerminalCdCommand(currentDir, filesRoot)
-                                onOpenInTerminal(cdCmd)
+                                onOpenInTerminal(buildTerminalCdCommand(currentDir, filesRoot))
                             }
                             .padding(horizontal = 10.dp, vertical = 9.dp)
                     ) {
@@ -653,7 +643,9 @@ private fun FileEditorView(
                 BasicTextField(
                     value = content,
                     onValueChange = onContentChange,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 400.dp),
                     textStyle = TextStyle(
                         color = DeckColors.Foreground,
                         fontFamily = FontFamily.Monospace,
@@ -675,37 +667,6 @@ private fun FileEditorView(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun QuickPathChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(7.dp)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) DeckColors.Accent else DeckColors.SurfaceElevated)
-            .border(
-                width = 1.dp,
-                color = if (selected) DeckColors.Accent else DeckColors.Border,
-                shape = shape
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp)
-    ) {
-        Text(
-            text = label,
-            color = if (selected) DeckColors.OnAccent else DeckColors.Muted,
-            fontFamily = FontFamily.SansSerif,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            fontSize = 12.sp,
-            maxLines = 1,
-            softWrap = false
-        )
     }
 }
 
@@ -759,7 +720,7 @@ private fun FileEntryRow(
     }
     val metaText = remember(entry.isDirectory, entry.sizeBytes, entry.lastModified) {
         val date = formatShortDate(entry.lastModified)
-        if (entry.isDirectory) "Папка · $date" else "${formatFileSize(entry.sizeBytes)} ·$date"
+        if (entry.isDirectory) "Папка · $date" else "${formatFileSize(entry.sizeBytes)} · $date"
     }
 
     Row(
@@ -851,584 +812,4 @@ private fun FileEntryRow(
             )
         }
     }
-}
-
-@Composable
-private fun CreateEntryDialog(
-    onDismiss: () -> Unit,
-    onCreate: (name: String, isFolder: Boolean) -> Unit
-) {
-    var name by remember { mutableStateOf("") }
-    var isFolder by remember { mutableStateOf(false) }
-    val trimmed = name.trim()
-    val valid = trimmed.isNotEmpty() && !trimmed.contains('/') && trimmed != "." && trimmed != ".."
-
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(DeckColors.Surface)
-                .border(1.dp, DeckColors.BorderStrong, RoundedCornerShape(12.dp))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Создать",
-                color = DeckColors.Foreground,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickPathChip(
-                    label = "Файл",
-                    selected = !isFolder,
-                    onClick = { isFolder = false }
-                )
-                QuickPathChip(
-                    label = "Папка",
-                    selected = isFolder,
-                    onClick = { isFolder
-
-cat << 'EOF' > ~/Deck/app/src/main/java/com/deck/terminal/ui/TerminalScreen.kt
-package com.deck.terminal.ui
-
-import android.view.View
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.deck.terminal.bootstrap.BootstrapState
-import com.deck.terminal.service.TerminalSessionService
-import com.deck.terminal.ui.theme.DeckColors
-import com.termux.terminal.KeyHandler
-import com.termux.terminal.TerminalSession
-import com.termux.view.TerminalView
-import kotlinx.coroutines.flow.StateFlow
-import java.util.Locale
-
-private enum class DeckTab(val glyph: String, val label: String) {
-    Terminal(">_", "Терминал"),
-    Files("~/", "Файлы"),
-    Commands("#", "Команды")
-}
-
-@Composable
-fun TerminalScreen(
-    bootstrapStateFlow: StateFlow<BootstrapState>,
-    service: TerminalSessionService?,
-    onRetryBootstrap: () -> Unit
-) {
-    val bootstrapState by bootstrapStateFlow.collectAsState()
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(DeckColors.Background)
-            .systemBarsPadding()
-            .imePadding()
-    ) {
-        when (val state = bootstrapState) {
-            is BootstrapState.Ready -> {
-                if (service == null) {
-                    BootstrapOverlay(
-                        title = "Deck",
-                        subtitle = "Подключение к фоновому сервису сессий...",
-                        progress = null,
-                        detail = null,
-                        error = null,
-                        onRetry = null
-                    )
-                } else {
-                    ActiveTerminalWorkspace(service = service)
-                }
-            }
-
-            is BootstrapState.Checking -> {
-                BootstrapOverlay(
-                    title = "Deck",
-                    subtitle = "Проверка Linux-окружения...",
-                    progress = null,
-                    detail = null,
-                    error = null,
-                    onRetry = null
-                )
-            }
-
-            is BootstrapState.Downloading -> {
-                val downloadedMb = formatBytesToMb(state.bytesDownloaded)
-                val sizeLabel = if (state.totalBytes > 0L) {
-                    "$downloadedMb / ${formatBytesToMb(state.totalBytes)}"
-                } else {
-                    downloadedMb
-                }
-                val percent = state.progress?.let { "${(it * 100).toInt()}%" } ?: "..."
-                BootstrapOverlay(
-                    title = "Инициализация окружения",
-                    subtitle = "Загрузка bootstrap-${state.abi}.zip ($percent)",
-                    progress = state.progress,
-                    detail = "${state.releaseTag} · $sizeLabel",
-                    error = null,
-                    onRetry = null
-                )
-            }
-
-            is BootstrapState.Extracting -> {
-                BootstrapOverlay(
-                    title = "Инициализация окружения",
-                    subtitle = "Распаковка файлов (${state.filesExtracted})",
-                    progress = null,
-                    detail = state.currentEntry,
-                    error = null,
-                    onRetry = null
-                )
-            }
-
-            is BootstrapState.Linking -> {
-                val ratio = if (state.totalSymlinks > 0) {
-                    state.symlinksCreated.toFloat() / state.totalSymlinks.toFloat()
-                } else {
-                    null
-                }
-                BootstrapOverlay(
-                    title = "Инициализация окружения",
-                    subtitle = "Создание симлинков (${state.symlinksCreated} / ${state.totalSymlinks})",
-                    progress = ratio,
-                    detail = "SYMLINKS.txt → Os.symlink",
-                    error = null,
-                    onRetry = null
-                )
-            }
-
-            is BootstrapState.ApplyingPermissions -> {
-                BootstrapOverlay(
-                    title = "Инициализация окружения",
-                    subtitle = "Настройка прав доступа (chmod 700)",
-                    progress = 0.96f,
-                    detail = "usr/bin · usr/libexec",
-                    error = null,
-                    onRetry = null
-                )
-            }
-
-            is BootstrapState.Error -> {
-                BootstrapOverlay(
-                    title = "Ошибка установки",
-                    subtitle = state.message,
-                    progress = 0f,
-                    detail = state.detail,
-                    error = state.message,
-                    onRetry = onRetryBootstrap
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
-    val tabs by service.sessionTabs.collectAsState()
-    val activeSession by service.activeSession.collectAsState()
-    val screenVersion by service.screenUpdateVersion.collectAsState()
-
-    val ctrlActiveState = remember { mutableStateOf(false) }
-    val altActiveState = remember { mutableStateOf(false) }
-    var terminalView by remember { mutableStateOf<TerminalView?>(null) }
-    var activeTab by rememberSaveable { mutableStateOf(DeckTab.Terminal) }
-    var savedFilesDir by rememberSaveable { mutableStateOf<String?>(null) }
-
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-
-    DisposableEffect(service, terminalView) {
-        service.setOnScreenUpdatedListener {
-            terminalView?.post { terminalView?.onScreenUpdated() }
-        }
-        onDispose {
-            service.setOnScreenUpdatedListener(null)
-        }
-    }
-
-    LaunchedEffect(activeTab, terminalView) {
-        val view = terminalView
-        if (activeTab == DeckTab.Terminal) {
-            view?.visibility = View.VISIBLE
-            view?.post { view.onScreenUpdated() }
-        } else {
-            keyboardController?.hide()
-            view?.visibility = View.INVISIBLE
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                SessionTabsBar(
-                    tabs = tabs,
-                    activeHandle = activeSession?.mHandle,
-                    onSelectSession = { handle -> service.selectSession(handle) },
-                    onCreateSession = { service.createNewSession() },
-                    onCloseSession = { handle -> service.closeSession(handle) }
-                )
-
-                TerminalViewCompose(
-                    session = activeSession,
-                    screenUpdateVersion = screenVersion,
-                    ctrlActiveState = ctrlActiveState,
-                    altActiveState = altActiveState,
-                    onConsumeCtrl = { ctrlActiveState.value = false },
-                    onConsumeAlt = { altActiveState.value = false },
-                    onTerminalViewReady = { view -> terminalView = view },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .background(DeckColors.Background)
-                )
-
-                ExtraKeysBar(
-                    ctrlActive = ctrlActiveState.value,
-                    altActive = altActiveState.value,
-                    onKeyAction = { action ->
-                        when (action) {
-                            ExtraKeyAction.ToggleCtrl -> {
-                                ctrlActiveState.value = !ctrlActiveState.value
-                            }
-
-                            ExtraKeyAction.ToggleAlt -> {
-                                altActiveState.value = !altActiveState.value
-                            }
-
-                            is ExtraKeyAction.Literal -> {
-                                val session = activeSession ?: return@ExtraKeysBar
-                                dispatchLiteralWithModifiers(
-                                    session = session,
-                                    literal = action.text,
-                                    ctrlActive = ctrlActiveState.value,
-                                    altActive = altActiveState.value
-                                )
-                                ctrlActiveState.value = false
-                                altActiveState.value = false
-                            }
-
-                            is ExtraKeyAction.SpecialKey -> {
-                                val session = activeSession ?: return@ExtraKeysBar
-                                dispatchSpecialKey(
-                                    session = session,
-                                    keyCode = action.keyCode,
-                                    fallbackSequence = action.fallbackSequence,
-                                    ctrlActive = ctrlActiveState.value,
-                                    altActive = altActiveState.value
-                                )
-                                ctrlActiveState.value = false
-                                altActiveState.value = false
-                            }
-                        }
-                    }
-                )
-            }
-
-            if (activeTab == DeckTab.Files) {
-                FilesScreen(
-                    savedDirPath = savedFilesDir,
-                    onDirChanged = { savedFilesDir = it },
-                    onOpenInTerminal = { cdCommand ->
-                        val session = activeSession ?: service.ensureDefaultSession()
-                        if (session.isRunning) {
-                            session.write("$cdCommand\r")
-                        }
-                        activeTab = DeckTab.Terminal
-                    }
-                )
-            }
-
-            if (activeTab == DeckTab.Commands) {
-                CommandsScreen(
-                    onExecuteCommand = { macro ->
-                        val session = activeSession ?: service.ensureDefaultSession()
-                        if (session.isRunning) {
-                            val normalized = macro.command.replace("\r\n", "\n")
-                            val payload = if (macro.autoExecute) "$normalized\r" else normalized
-                            session.write(payload)
-                        }
-                        activeTab = DeckTab.Terminal
-                        if (!macro.autoExecute) {
-                            terminalView?.post {
-                                terminalView?.requestFocus()
-                                keyboardController?.show()
-                            }
-                        }
-                    }
-                )
-            }
-        }
-
-        if (!isImeVisible) {
-            DeckBottomBar(
-                activeTab = activeTab,
-                onSelectTab = { activeTab = it }
-            )
-        }
-    }
-}
-
-@Composable
-private fun DeckBottomBar(
-    activeTab: DeckTab,
-    onSelectTab: (DeckTab) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(DeckColors.Background)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(DeckColors.Border)
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-        ) {
-            DeckTab.entries.forEach { tab ->
-                val isSelected = tab == activeTab
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .clickable { onSelectTab(tab) }
-                ) {
-                    if (isSelected) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.5f)
-                                .height(2.dp)
-                                .background(DeckColors.Accent)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.align(Alignment.Center),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = tab.glyph,
-                            color = if (isSelected) DeckColors.Accent else DeckColors.Muted,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = tab.label,
-                            color = if (isSelected) DeckColors.Foreground else DeckColors.Muted,
-                            fontFamily = FontFamily.SansSerif,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun dispatchLiteralWithModifiers(
-    session: TerminalSession,
-    literal: String,
-    ctrlActive: Boolean,
-    altActive: Boolean
-) {
-    if (!session.isRunning) return
-    if (literal.length == 1) {
-        val ch = literal[0]
-        if (ctrlActive) {
-            val ctrlByte = when {
-                ch in 'a'..'z' -> ch.code - 'a'.code + 1
-                ch in 'A'..'Z' -> ch.code - 'A'.code + 1
-                ch == '/' || ch == '_' -> 0x1F
-                ch == '[' -> 0x1B
-                ch == '\\' -> 0x1C
-                ch == ']' -> 0x1D
-                else -> ch.code
-            }
-            session.write(byteArrayOf(ctrlByte.toByte()), 0, 1)
-            return
-        }
-        if (altActive) {
-            session.writeCodePoint(true, ch.code)
-            return
-        }
-    }
-    session.write(literal)
-}
-
-private fun dispatchSpecialKey(
-    session: TerminalSession,
-    keyCode: Int,
-    fallbackSequence: String,
-    ctrlActive: Boolean,
-    altActive: Boolean
-) {
-    if (!session.isRunning) return
-    val emulator = session.emulator
-    var keyMod = 0
-    if (ctrlActive) keyMod = keyMod or KeyHandler.KEYMOD_CTRL
-    if (altActive) keyMod = keyMod or KeyHandler.KEYMOD_ALT
-
-    val sequence = if (emulator != null) {
-        KeyHandler.getCode(
-            keyCode,
-            keyMod,
-            emulator.isCursorKeysApplicationMode,
-            emulator.isKeypadApplicationMode
-        ) ?: fallbackSequence
-    } else {
-        fallbackSequence
-    }
-    session.write(sequence)
-}
-
-@Composable
-private fun BootstrapOverlay(
-    title: String,
-    subtitle: String,
-    progress: Float?,
-    detail: String?,
-    error: String?,
-    onRetry: (() -> Unit)?
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(DeckColors.Background)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(DeckColors.Surface)
-                .border(1.dp, DeckColors.Border, RoundedCornerShape(10.dp))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = title,
-                color = if (error != null) DeckColors.Error else DeckColors.Accent,
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Text(
-                text = subtitle,
-                color = DeckColors.Foreground,
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 14.sp
-            )
-
-            if (error == null) {
-                if (progress != null) {
-                    LinearProgressIndicator(
-                        progress = { progress.coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp),
-                        color = DeckColors.Accent,
-                        trackColor = DeckColors.SurfaceElevated
-                    )
-                } else {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp),
-                        color = DeckColors.Accent,
-                        trackColor = DeckColors.SurfaceElevated
-                    )
-                }
-            }
-
-            if (!detail.isNullOrBlank()) {
-                Text(
-                    text = detail,
-                    color = DeckColors.Muted,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                    maxLines = 2
-                )
-            }
-
-            if (onRetry != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Button(
-                    onClick = onRetry,
-                    shape = RoundedCornerShape(6.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = DeckColors.Accent,
-                        contentColor = DeckColors.OnAccent
-                    )
-                ) {
-                    Text(
-                        text = "Повторить установку",
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-        }
-    }
-}
-
-private fun formatBytesToMb(bytes: Long): String {
-    val mb = bytes.toDouble() / (1024.0 * 1024.0)
-    return String.format(Locale.US, "%.1f MB", mb)
 }

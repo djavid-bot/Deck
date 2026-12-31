@@ -42,7 +42,6 @@ fun TerminalViewCompose(
         factory = { context ->
             TerminalView(context, null).apply {
                 setBackgroundColor(android.graphics.Color.BLACK)
-                setTypeface(Typeface.MONOSPACE)
                 setTextSize(spToPx(context, fontSizeSp))
                 isFocusable = true
                 isFocusableInTouchMode = true

@@ -42,10 +42,11 @@ internal fun detectCodeLanguage(fileName: String): CodeLanguage {
 }
 
 internal class CodeSyntaxVisualTransformation(
-    private val language: CodeLanguage
+    private val language: CodeLanguage,
+    private val searchQuery: String = ""
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
-        val highlighted = highlightCode(text.text, language)
+        val highlighted = highlightCode(text.text, language, searchQuery)
         return TransformedText(highlighted, OffsetMapping.Identity)
     }
 }
@@ -57,6 +58,7 @@ private object SyntaxPalette {
     val Number = SpanStyle(color = Color(0xFF7DD3FC))
     val TypeOrKey = SpanStyle(color = Color(0xFF93C5FD))
     val AnnotationOrVar = SpanStyle(color = Color(0xFFFCA5A5))
+    val SearchMatch = SpanStyle(background = Color(0x66FACC15), color = Color(0xFFFFFFFF))
 }
 
 private val C_LIKE_REGEX = Regex(
@@ -112,89 +114,111 @@ private val SHELL_KEYWORDS = setOf(
     "rm", "cp", "mv", "true", "false"
 )
 
-private fun highlightCode(raw: String, language: CodeLanguage): AnnotatedString {
-    if (language == CodeLanguage.PLAIN || raw.isEmpty() || raw.length > MAX_HIGHLIGHT_CHARS) {
+private fun highlightCode(
+    raw: String,
+    language: CodeLanguage,
+    searchQuery: String
+): AnnotatedString {
+    if (raw.isEmpty() || raw.length > MAX_HIGHLIGHT_CHARS) {
+        return AnnotatedString(raw)
+    }
+    val highlightSyntax = language != CodeLanguage.PLAIN
+    val highlightSearch = searchQuery.isNotBlank()
+    if (!highlightSyntax && !highlightSearch) {
         return AnnotatedString(raw)
     }
 
     return buildAnnotatedString {
         append(raw)
-        when (language) {
-            CodeLanguage.KOTLIN, CodeLanguage.JAVA, CodeLanguage.JS -> {
-                val keywords = when (language) {
-                    CodeLanguage.KOTLIN -> KOTLIN_KEYWORDS
-                    CodeLanguage.JAVA -> JAVA_KEYWORDS
-                    else -> JS_KEYWORDS
-                }
-                for (match in C_LIKE_REGEX.findAll(raw)) {
-                    val token = match.value
-                    val style = when {
-                        token.startsWith("//") || token.startsWith("/*") -> SyntaxPalette.Comment
-                        token.startsWith("\"") || token.startsWith("'") || token.startsWith("`") -> SyntaxPalette.StringLiteral
-                        token.startsWith("@") -> SyntaxPalette.AnnotationOrVar
-                        token[0].isDigit() -> SyntaxPalette.Number
-                        token in keywords -> SyntaxPalette.Keyword
-                        token[0].isUpperCase() && token.length > 1 -> SyntaxPalette.TypeOrKey
-                        else -> null
-                    }
-                    if (style != null) addStyle(style, match.range.first, match.range.last + 1)
-                }
-            }
-
-            CodeLanguage.PYTHON, CodeLanguage.SHELL, CodeLanguage.YAML -> {
-                val keywords = when (language) {
-                    CodeLanguage.PYTHON -> PYTHON_KEYWORDS
-                    CodeLanguage.SHELL -> SHELL_KEYWORDS
-                    else -> setOf("true", "false", "null", "yes", "no")
-                }
-                for (match in HASH_LANG_REGEX.findAll(raw)) {
-                    val token = match.value
-                    val style = when {
-                        token.startsWith("#") -> SyntaxPalette.Comment
-                        token.startsWith("\"") || token.startsWith("'") -> SyntaxPalette.StringLiteral
-                        token.startsWith("$") || token.startsWith("@") -> SyntaxPalette.AnnotationOrVar
-                        token[0].isDigit() -> SyntaxPalette.Number
-                        language == CodeLanguage.YAML && isFollowedByColon(raw, match.range.last + 1) -> SyntaxPalette.TypeOrKey
-                        token in keywords -> SyntaxPalette.Keyword
-                        else -> null
-                    }
-                    if (style != null) addStyle(style, match.range.first, match.range.last + 1)
-                }
-            }
-
-            CodeLanguage.JSON -> {
-                for (match in JSON_REGEX.findAll(raw)) {
-                    val token = match.value
-                    val style = when {
-                        token.startsWith("\"") -> {
-                            if (isFollowedByColon(raw, match.range.last + 1)) {
-                                SyntaxPalette.TypeOrKey
-                            } else {
-                                SyntaxPalette.StringLiteral
-                            }
-                        }
-                        token == "true" || token == "false" || token == "null" -> SyntaxPalette.Keyword
-                        else -> SyntaxPalette.Number
-                    }
-                    addStyle(style, match.range.first, match.range.last + 1)
-                }
-            }
-
-            CodeLanguage.XML -> {
-                for (match in XML_REGEX.findAll(raw)) {
-                    val token = match.value
-                    val style = when {
-                        token.startsWith("<!--") -> SyntaxPalette.Comment
-                        token.startsWith("\"") || token.startsWith("'") -> SyntaxPalette.StringLiteral
-                        token.startsWith("<") || token.endsWith(">") -> SyntaxPalette.Keyword
-                        else -> SyntaxPalette.TypeOrKey
-                    }
-                    addStyle(style, match.range.first, match.range.last + 1)
-                }
-            }
-
-            CodeLanguage.PLAIN -> Unit
+        if (highlightSyntax) {
+            applySyntaxStyles(raw, language)
         }
+        if (highlightSearch) {
+            var idx = raw.indexOf(searchQuery, startIndex = 0, ignoreCase = true)
+            while (idx >= 0) {
+                addStyle(SyntaxPalette.SearchMatch, idx, idx + searchQuery.length)
+                idx = raw.indexOf(searchQuery, startIndex = idx + searchQuery.length, ignoreCase = true)
+            }
+        }
+    }
+}
+
+private fun AnnotatedString.Builder.applySyntaxStyles(raw: String, language: CodeLanguage) {
+    when (language) {
+        CodeLanguage.KOTLIN, CodeLanguage.JAVA, CodeLanguage.JS -> {
+            val keywords = when (language) {
+                CodeLanguage.KOTLIN -> KOTLIN_KEYWORDS
+                CodeLanguage.JAVA -> JAVA_KEYWORDS
+                else -> JS_KEYWORDS
+            }
+            for (match in C_LIKE_REGEX.findAll(raw)) {
+                val token = match.value
+                val style = when {
+                    token.startsWith("//") || token.startsWith("/*") -> SyntaxPalette.Comment
+                    token.startsWith("\"") || token.startsWith("'") || token.startsWith("`") -> SyntaxPalette.StringLiteral
+                    token.startsWith("@") -> SyntaxPalette.AnnotationOrVar
+                    token[0].isDigit() -> SyntaxPalette.Number
+                    token in keywords -> SyntaxPalette.Keyword
+                    token[0].isUpperCase() && token.length > 1 -> SyntaxPalette.TypeOrKey
+                    else -> null
+                }
+                if (style != null) addStyle(style, match.range.first, match.range.last + 1)
+            }
+        }
+
+        CodeLanguage.PYTHON, CodeLanguage.SHELL, CodeLanguage.YAML -> {
+            val keywords = when (language) {
+                CodeLanguage.PYTHON -> PYTHON_KEYWORDS
+                CodeLanguage.SHELL -> SHELL_KEYWORDS
+                else -> setOf("true", "false", "null", "yes", "no")
+            }
+            for (match in HASH_LANG_REGEX.findAll(raw)) {
+                val token = match.value
+                val style = when {
+                    token.startsWith("#") -> SyntaxPalette.Comment
+                    token.startsWith("\"") || token.startsWith("'") -> SyntaxPalette.StringLiteral
+                    token.startsWith("$") || token.startsWith("@") -> SyntaxPalette.AnnotationOrVar
+                    token[0].isDigit() -> SyntaxPalette.Number
+                    language == CodeLanguage.YAML && isFollowedByColon(raw, match.range.last + 1) -> SyntaxPalette.TypeOrKey
+                    token in keywords -> SyntaxPalette.Keyword
+                    else -> null
+                }
+                if (style != null) addStyle(style, match.range.first, match.range.last + 1)
+            }
+        }
+
+        CodeLanguage.JSON -> {
+            for (match in JSON_REGEX.findAll(raw)) {
+                val token = match.value
+                val style = when {
+                    token.startsWith("\"") -> {
+                        if (isFollowedByColon(raw, match.range.last + 1)) {
+                            SyntaxPalette.TypeOrKey
+                        } else {
+                            SyntaxPalette.StringLiteral
+                        }
+                    }
+                    token == "true" || token == "false" || token == "null" -> SyntaxPalette.Keyword
+                    else -> SyntaxPalette.Number
+                }
+                addStyle(style, match.range.first, match.range.last + 1)
+            }
+        }
+
+        CodeLanguage.XML -> {
+            for (match in XML_REGEX.findAll(raw)) {
+                val token = match.value
+                val style = when {
+                    token.startsWith("<!--") -> SyntaxPalette.Comment
+                    token.startsWith("\"") || token.startsWith("'") -> SyntaxPalette.StringLiteral
+                    token.startsWith("<") || token.endsWith(">") -> SyntaxPalette.Keyword
+                    else -> SyntaxPalette.TypeOrKey
+                }
+                addStyle(style, match.range.first, match.range.last + 1)
+            }
+        }
+
+        CodeLanguage.PLAIN -> Unit
     }
 }
 

@@ -1,47 +1,63 @@
 <div align="center">
 
+<img src="assets/deck-icon.svg" alt="Deck Logo" width="104" height="104" />
+
 # Deck
 
-**A modern graphical terminal and mobile development workspace for Android.**
+**Компактный Android-терминал и мобильное рабочее пространство в чистой OLED-теме**
 
-[![Latest Release](https://img.shields.io/github/v/release/djavid-bot/Deck?include_prereleases&style=flat-square&color=18181b&label=release)](https://github.com/djavid-bot/Deck/releases)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/djavid-bot/Deck/build.yml?style=flat-square&color=18181b&label=build)](https://github.com/djavid-bot/Deck/actions)
-[![License](https://img.shields.io/github/license/djavid-bot/Deck?style=flat-square&color=18181b)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Android-18181b?style=flat-square)]()
+[![Release](https://img.shields.io/github/v/release/djavid-bot/Deck?style=flat-square&color=FFFFFF&label=Release&labelColor=18181B)](https://github.com/djavid-bot/Deck/releases/latest)
+[![Android](https://img.shields.io/badge/Android-7.0%2B-18181B?style=flat-square&labelColor=18181B&color=3F3F46)](https://github.com/djavid-bot/Deck/releases/latest)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.0-18181B?style=flat-square&labelColor=18181B&color=3F3F46)](https://kotlinlang.org)
+[![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-18181B?style=flat-square&labelColor=18181B&color=3F3F46)](https://developer.android.com/compose)
+
+<br />
+
+<a href="https://github.com/djavid-bot/Deck/releases/latest">
+  <img src="https://img.shields.io/badge/Скачать_последний_APK-GitHub_Releases-FFFFFF?style=for-the-badge&logo=android&logoColor=000000" alt="Скачать APK" />
+</a>
 
 </div>
 
 ---
 
-## Overview
+## Что такое Deck
 
-**Deck** is an open-source, standalone Linux terminal environment for Android built with **Kotlin** and **Jetpack Compose**. Designed for developers who build, debug, and ship software directly from their phones without relying on a desktop PC.
+**Deck** (`com.deck.terminal`) объединяет полноценное Linux-окружение на Android с современным интерфейсом на Jetpack Compose. В одном приложении собраны многовкладочный терминал, файловый менеджер с доступом к `/sdcard`, редактор кода с подсветкой синтаксиса, библиотека команд и менеджер SSH-серверов.
 
-Instead of typing long commands on a cramped virtual keyboard, Deck combines a full Linux environment with a clean, touch-first interface.
+---
 
-## Roadmap
+## Основные возможности
 
-- [x] **Core Setup** — Repository, automated CI/CD builds to GitHub Releases.
-- [ ] **Phase 1: Terminal Core** — Embedded PTY engine, automatic Termux bootstrap installer, multi-tab sessions, background service, and programmable extra keys bar.
-- [ ] **Phase 2: Workspace** — Integrated file explorer and lightweight code editor with syntax highlighting.
-- [ ] **Phase 3: Action Engine & Git** — Visual Git client (diff, stage, commit, push) and customizable command cards (APK signing, build scripts, clean error extraction).
+| Модуль | Что умеет |
+| :--- | :--- |
+| **`>_` Терминал** | Полноценный `bash` + `apt`/`dpkg`/`git` через встроенный `proot`, автонастройка быстрого зеркала репозиториев, вкладки сессий, `ExtraKeysBar` (`ESC`, `TAB`, `CTRL`, `ALT`, стрелки), жест щипка для размера шрифта и переключатель **WakeLock**. |
+| **`~/` Файлы** | Быстрая навигация по `~ Home`, `/sdcard`, `Downloads` и `usr`, автоматические симлинки `~/storage`, создание/переименование/удаление файлов и папок, переход в текущую папку в терминале в один тап (`>_`). |
+| **Редактор кода** | Подсветка синтаксиса (`Kotlin`, `Java`, `Python`, `Shell`, `JSON`, `YAML`, `JS/TS`, `XML/HTML`), нумерация строк, переключатель переноса, поиск по файлу с переходами, `Undo`/`Redo` и панель быстрых символов (`TAB`, `{ }`, `( )`, `[ ]`, `$`, `"`). |
+| **`#` Команды** | Библиотека сохранённых макросов с фильтрацией по категориям и 17 встроенными командами для повседневной работы, запуск или вставка в консоль одним нажатием. |
+| **`@` SSH** | Менеджер серверов (хост, пользователь, порт, ключ, доп. флаги), подключение в новой вкладке терминала в один тап, проверка и установка `openssh`, генерация и копирование ключа `ed25519`. |
+| **Настройки** | Живой предпросмотр консоли, размер шрифта (`10–28 sp`), стиль курсора (`Блок`, `Линия`, `Полоска`), виброотклик панели клавиш и опция «Не гасить экран». |
 
-## Installation
+---
 
-1. Go to the [Releases](https://github.com/djavid-bot/Deck/releases) page.
-2. Download the latest `Deck-v*.apk`.
-3. Install the APK on your Android device (Android 7.0+ / API 24+).
-4. On first launch, Deck will automatically download and configure the Linux bootstrap environment.
+## Установка
 
-> **Note:** Deck targets `API 28` intentionally to allow executing native Linux binaries inside the app's private directory on modern Android versions.
+1. Открой раздел [**Releases**](https://github.com/djavid-bot/Deck/releases/latest) и скачай последний файл `Deck-v*.apk`.
+2. Установи APK на устройство (Android 7.0+).
+3. При первом запуске Deck автоматически загрузит и развернёт Linux-окружение (bootstrap) и настроит рабочее зеркало `apt`.
+4. Все последующие версии подписаны постоянным ключом и устанавливаются поверх без потери пакетов, файлов и настроек.
 
-## Tech Stack
+---
 
-- **Language:** Kotlin 2.0
-- **UI:** Jetpack Compose (Material 3)
-- **Terminal Engine:** Termux `terminal-emulator` & `terminal-view`
-- **CI/CD:** GitHub Actions
+## Технологии и архитектура
 
-## License
+* **UI:** Kotlin 2.0, Jetpack Compose, чистая монохромная OLED-палитра (`#000000`).
+* **Ядро терминала:** `termux/termux-app` (`terminal-emulator`, `terminal-view`) + встроенный `proot` с привязкой каталогов данных.
+* **SDK:** `minSdk = 24`, `targetSdk = 28` (для запуска исполняемых файлов из `filesDir`), `compileSdk = 34`.
+* **CI/CD:** автоматическая сборка подписанного Release APK через GitHub Actions с публикацией в GitHub Releases.
 
-Distributed under the **GPL-3.0** License. See [LICENSE](LICENSE) for more information.
+---
+
+<div align="center">
+  <sub>Deck · Built for mobile-first development</sub>
+</div>

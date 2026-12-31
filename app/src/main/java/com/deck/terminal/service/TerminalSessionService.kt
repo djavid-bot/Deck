@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.deck.terminal.BuildConfig
 import com.deck.terminal.DeckApplication
 import com.deck.terminal.MainActivity
 import com.deck.terminal.R
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
+import java.io.FileOutputStream
 
 data class SessionTabInfo(
     val handle: String,
@@ -182,21 +184,50 @@ class TerminalSessionService : Service() {
 
         val bashFile = File(prefixDir, "bin/bash")
         val shFile = File(prefixDir, "bin/sh")
-        val shellPath = when {
-            bashFile.isFile && bashFile.canExecute() -> bashFile.absolutePath
-            shFile.isFile && shFile.canExecute() -> shFile.absolutePath
-            else -> "/system/bin/sh"
+        val prootDir = if (bashFile.isFile && bashFile.canExecute()) ensureProotDir() else null
+
+        val executablePath: String
+        val args: Array<String>
+        val env: Array<String>
+
+        if (prootDir != null) {
+            executablePath = File(prootDir, "proot").absolutePath
+            args = arrayOf(
+                "proot",
+                "-b", "${prefixDir.absolutePath}:$TERMUX_PREFIX",
+                "-b", "${homeDir.absolutePath}:$TERMUX_HOME",
+                "-b", "${prefixDir.absolutePath}:$TERMUX_PREFIX_ALT",
+                "-b", "${homeDir.absolutePath}:$TERMUX_HOME_ALT",
+                "-w", TERMUX_HOME,
+                "$TERMUX_PREFIX/bin/bash",
+                "--noprofile",
+                "--norc"
+            )
+            env = buildProotEnvironment(
+                prefixHostPath = prefixDir.absolutePath,
+                tmpHostPath = tmpDir.absolutePath,
+                prootDir = prootDir
+            )
+        } else {
+            executablePath = when {
+                bashFile.isFile && bashFile.canExecute() -> bashFile.absolutePath
+                shFile.isFile && shFile.canExecute() -> shFile.absolutePath
+                else -> "/system/bin/sh"
+            }
+            args = if (executablePath.endsWith("/bash")) {
+                arrayOf("bash", "--noprofile", "--norc")
+            } else {
+                emptyArray()
+            }
+            env = buildEnvironment(
+                prefixPath = prefixDir.absolutePath,
+                homePath = homeDir.absolutePath,
+                tmpPath = tmpDir.absolutePath
+            )
         }
 
-        val args = if (shellPath.endsWith("/bash")) arrayOf("bash", "--noprofile", "--norc") else emptyArray()
-        val env = buildEnvironment(
-            prefixPath = prefixDir.absolutePath,
-            homePath = homeDir.absolutePath,
-            tmpPath = tmpDir.absolutePath
-        )
-
         val session = TerminalSession(
-            shellPath,
+            executablePath,
             homeDir.absolutePath,
             args,
             env,
@@ -246,6 +277,43 @@ class TerminalSessionService : Service() {
         onScreenUpdatedListener?.invoke()
     }
 
+    private fun ensureProotDir(): File? {
+        val isArm64 = Build.SUPPORTED_ABIS.any { it.equals("arm64-v8a", ignoreCase = true) }
+        if (!isArm64) return null
+
+        return try {
+            val assetFiles = assets.list("proot")?.filter { it.isNotBlank() }.orEmpty()
+            if (!assetFiles.contains("proot")) return null
+
+            val prootDir = File(filesDir, "proot").apply { if (!exists()) mkdirs() }
+            val versionFile = File(prootDir, ".deck_version")
+            val currentVersion = BuildConfig.VERSION_NAME
+            val needsCopy = !versionFile.isFile || versionFile.readText() != currentVersion
+
+            for (name in assetFiles) {
+                val target = File(prootDir, name)
+                if (needsCopy || !target.isFile || target.length() == 0L) {
+                    assets.open("proot/$name").use { input ->
+                        FileOutputStream(target).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    target.setReadable(true, false)
+                    target.setExecutable(true, false)
+                }
+            }
+            if (needsCopy) {
+                versionFile.writeText(currentVersion)
+            }
+
+            val prootBin = File(prootDir, "proot")
+            if (prootBin.isFile && prootBin.canExecute()) prootDir else null
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to prepare proot runtime", t)
+            null
+        }
+    }
+
     private fun terminateAllSessions() {
         sessions.forEach { session ->
             if (session.isRunning) {
@@ -266,6 +334,39 @@ class TerminalSessionService : Service() {
                 isRunning = session.isRunning
             )
         }
+    }
+
+    private fun buildProotEnvironment(
+        prefixHostPath: String,
+        tmpHostPath: String,
+        prootDir: File
+    ): Array<String> {
+        val envMap = linkedMapOf(
+            "TERM" to "xterm-256color",
+            "COLORTERM" to "truecolor",
+            "HOME" to TERMUX_HOME,
+            "PREFIX" to TERMUX_PREFIX,
+            "TMPDIR" to "$TERMUX_PREFIX/tmp",
+            "PATH" to "$TERMUX_PREFIX/bin:$TERMUX_PREFIX/bin/applets:/system/bin:/system/xbin",
+            "LD_LIBRARY_PATH" to "$TERMUX_PREFIX/lib:$prefixHostPath/lib:${prootDir.absolutePath}",
+            "PROOT_TMP_DIR" to tmpHostPath,
+            "PROOT_NO_SECCOMP" to "1",
+            "LANG" to "en_US.UTF-8",
+            "LC_ALL" to "en_US.UTF-8",
+            "PS1" to "\\w \\$ ",
+            "ANDROID_ROOT" to (System.getenv("ANDROID_ROOT") ?: "/system"),
+            "ANDROID_DATA" to (System.getenv("ANDROID_DATA") ?: "/data"),
+            "EXTERNAL_STORAGE" to (System.getenv("EXTERNAL_STORAGE") ?: "/sdcard")
+        )
+        val loader = File(prootDir, "loader")
+        if (loader.isFile) {
+            envMap["PROOT_LOADER"] = loader.absolutePath
+        }
+        val loader32 = File(prootDir, "loader32")
+        if (loader32.isFile) {
+            envMap["PROOT_LOADER_32"] = loader32.absolutePath
+        }
+        return envMap.entries.map { (k, v) -> "$k=$v" }.toTypedArray()
     }
 
     private fun buildEnvironment(
@@ -341,6 +442,11 @@ class TerminalSessionService : Service() {
         private const val TAG = "DeckSessionService"
         private const val NOTIFICATION_ID = 1042
         const val ACTION_EXIT_ALL = "com.deck.terminal.action.EXIT_ALL"
+
+        private const val TERMUX_PREFIX = "/data/data/com.termux/files/usr"
+        private const val TERMUX_HOME = "/data/data/com.termux/files/home"
+        private const val TERMUX_PREFIX_ALT = "/data/user/0/com.termux/files/usr"
+        private const val TERMUX_HOME_ALT = "/data/user/0/com.termux/files/home"
 
         fun startServiceIntent(context: Context): Intent {
             return Intent(context, TerminalSessionService::class.java)

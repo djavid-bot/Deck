@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -39,6 +40,7 @@ fun SessionTabsBar(
     activeHandle: String?,
     wakeLockHeld: Boolean = false,
     onToggleWakeLock: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onSelectSession: (String) -> Unit,
     onCreateSession: () -> Unit,
     onCloseSession: (String) -> Unit,
@@ -101,6 +103,25 @@ fun SessionTabsBar(
                     fontWeight = if (wakeLockHeld) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     softWrap = false
+                )
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(DeckColors.SurfaceElevated)
+                    .border(1.dp, DeckColors.Border, RoundedCornerShape(6.dp))
+                    .clickable(onClick = onOpenSettings),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "Настройки",
+                    tint = DeckColors.Foreground,
+                    modifier = Modifier.size(17.dp)
                 )
             }
 

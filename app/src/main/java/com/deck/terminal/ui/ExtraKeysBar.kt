@@ -1,5 +1,6 @@
 package com.deck.terminal.ui
 
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,10 +72,12 @@ private val DECK_EXTRA_KEYS = listOf(
 fun ExtraKeysBar(
     ctrlActive: Boolean,
     altActive: Boolean,
+    hapticEnabled: Boolean = true,
     onKeyAction: (ExtraKeyAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
+    val view = LocalView.current
 
     Column(
         modifier = modifier
@@ -100,7 +104,12 @@ fun ExtraKeysBar(
                 ExtraKeyButton(
                     label = key.label,
                     active = isActive,
-                    onClick = { onKeyAction(key.action) }
+                    onClick = {
+                        if (hapticEnabled) {
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        }
+                        onKeyAction(key.action)
+                    }
                 )
             }
         }

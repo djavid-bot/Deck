@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
@@ -42,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deck.terminal.bootstrap.BootstrapState
+import com.deck.terminal.data.DeckSettings
+import com.deck.terminal.data.DeckSettingsRepository
 import com.deck.terminal.service.TerminalSessionService
 import com.deck.terminal.ui.theme.DeckColors
 import com.termux.terminal.KeyHandler
@@ -170,6 +173,11 @@ fun TerminalScreen(
 
 @Composable
 private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
+    val context = LocalContext.current
+    val settingsRepo = remember(context) { DeckSettingsRepository(context.applicationContext) }
+    var settings by remember { mutableStateOf(settingsRepo.load()) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+
     val tabs by service.sessionTabs.collectAsState()
     val activeSession by service.activeSession.collectAsState()
     val screenVersion by service.screenUpdateVersion.collectAsState()
@@ -184,6 +192,15 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
+    fun updateSettings(updated: DeckSettings) {
+        settings = updated
+        settingsRepo.save(updated)
+    }
+
+    LaunchedEffect(service, settings.cursorStyle) {
+        service.setCursorStyle(settings.cursorStyle)
+    }
+
     DisposableEffect(service, terminalView) {
         service.setOnScreenUpdatedListener {
             terminalView?.post { terminalView?.onScreenUpdated() }
@@ -193,9 +210,9 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
         }
     }
 
-    LaunchedEffect(activeTab, terminalView) {
+    LaunchedEffect(activeTab, showSettings, terminalView) {
         val view = terminalView
-        if (activeTab == DeckTab.Terminal) {
+        if (activeTab == DeckTab.Terminal && !showSettings) {
             view?.visibility = View.VISIBLE
             view?.post { view.onScreenUpdated() }
         } else {
@@ -216,6 +233,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                     activeHandle = activeSession?.mHandle,
                     wakeLockHeld = wakeLockHeld,
                     onToggleWakeLock = { service.toggleWakeLock() },
+                    onOpenSettings = { showSettings = true },
                     onSelectSession = { handle -> service.selectSession(handle) },
                     onCreateSession = { service.createNewSession() },
                     onCloseSession = { handle -> service.closeSession(handle) }
@@ -224,6 +242,11 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                 TerminalViewCompose(
                     session = activeSession,
                     screenUpdateVersion = screenVersion,
+                    fontSizeSp = settings.fontSizeSp,
+                    keepScreenOn = settings.keepScreenOn,
+                    onFontSizeChanged = { newSize ->
+                        updateSettings(settings.copy(fontSizeSp = newSize))
+                    },
                     ctrlActiveState = ctrlActiveState,
                     altActiveState = altActiveState,
                     onConsumeCtrl = { ctrlActiveState.value = false },
@@ -238,6 +261,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                 ExtraKeysBar(
                     ctrlActive = ctrlActiveState.value,
                     altActive = altActiveState.value,
+                    hapticEnabled = settings.hapticExtraKeys,
                     onKeyAction = { action ->
                         when (action) {
                             ExtraKeyAction.ToggleCtrl -> {
@@ -310,9 +334,17 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                     }
                 )
             }
+
+            if (showSettings) {
+                SettingsScreen(
+                    settings = settings,
+                    onUpdate = ::updateSettings,
+                    onBack = { showSettings = false }
+                )
+            }
         }
 
-        if (!isImeVisible) {
+        if (!isImeVisible && !showSettings) {
             DeckBottomBar(
                 activeTab = activeTab,
                 onSelectTab = { activeTab = it }
@@ -354,7 +386,7 @@ private fun DeckBottomBar(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.45f)
+                                .fillMaxWidth(0.5f)
                                 .height(2.dp)
                                 .background(DeckColors.Accent)
                         )
@@ -368,17 +400,19 @@ private fun DeckBottomBar(
                             color = if (isSelected) DeckColors.Accent else DeckColors.Muted,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = tab.label,
-                            maxLines = 1,
-                            softWrap = false,
                             color = if (isSelected) DeckColors.Foreground else DeckColors.Muted,
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            fontSize = 13.sp
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

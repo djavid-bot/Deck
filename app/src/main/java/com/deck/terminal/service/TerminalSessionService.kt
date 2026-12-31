@@ -18,6 +18,7 @@ import com.deck.terminal.BuildConfig
 import com.deck.terminal.DeckApplication
 import com.deck.terminal.MainActivity
 import com.deck.terminal.R
+import com.deck.terminal.data.DeckSettingsRepository
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
@@ -59,6 +60,7 @@ class TerminalSessionService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var onScreenUpdatedListener: (() -> Unit)? = null
+    @Volatile private var cursorStyle: Int = TerminalEmulator.DEFAULT_TERMINAL_CURSOR_STYLE
 
     private val sessionClient = object : TerminalSessionClient {
         override fun onTextChanged(changedSession: TerminalSession) {
@@ -119,7 +121,7 @@ class TerminalSessionService : Service() {
         }
 
         override fun getTerminalCursorStyle(): Int {
-            return TerminalEmulator.DEFAULT_TERMINAL_CURSOR_STYLE
+            return cursorStyle
         }
 
         override fun logError(tag: String?, message: String?) {
@@ -152,6 +154,7 @@ class TerminalSessionService : Service() {
     }
 
     override fun onCreate() {
+        cursorStyle = DeckSettingsRepository(applicationContext).load().cursorStyle
         super.onCreate()
         startForeground(NOTIFICATION_ID, buildNotification())
     }
@@ -174,6 +177,16 @@ class TerminalSessionService : Service() {
         releaseWakeLock()
         terminateAllSessions()
         super.onDestroy()
+    }
+
+    fun setCursorStyle(style: Int) {
+        val normalized = style.coerceIn(0, 2)
+        if (cursorStyle == normalized) return
+        cursorStyle = normalized
+        sessions.forEach { session ->
+            session.emulator?.setCursorStyle()
+        }
+        onScreenUpdatedListener?.invoke()
     }
 
     fun toggleWakeLock() {

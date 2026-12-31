@@ -1,7 +1,6 @@
 package com.deck.terminal.ui
 
 import android.content.Context
-import android.graphics.Typeface
 import android.util.Log
 import android.util.TypedValue
 import android.view.KeyEvent
@@ -16,6 +15,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import com.deck.terminal.data.DeckSettings
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TextStyle
 import com.termux.view.TerminalView
@@ -25,6 +25,9 @@ import com.termux.view.TerminalViewClient
 fun TerminalViewCompose(
     session: TerminalSession?,
     screenUpdateVersion: Long,
+    fontSizeSp: Int,
+    keepScreenOn: Boolean,
+    onFontSizeChanged: (Int) -> Unit,
     ctrlActiveState: State<Boolean>,
     altActiveState: State<Boolean>,
     onConsumeCtrl: () -> Unit,
@@ -32,7 +35,9 @@ fun TerminalViewCompose(
     onTerminalViewReady: (TerminalView) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var fontSizeSp by remember { mutableIntStateOf(14) }
+    var appliedFontSizeSp by remember { mutableIntStateOf(fontSizeSp) }
+    val latestFontSizeSp by rememberUpdatedState(fontSizeSp)
+    val latestOnFontSizeChanged by rememberUpdatedState(onFontSizeChanged)
     val latestConsumeCtrl by rememberUpdatedState(onConsumeCtrl)
     val latestConsumeAlt by rememberUpdatedState(onConsumeAlt)
     val latestReady by rememberUpdatedState(onTerminalViewReady)
@@ -45,17 +50,22 @@ fun TerminalViewCompose(
                 setTextSize(spToPx(context, fontSizeSp))
                 isFocusable = true
                 isFocusableInTouchMode = true
-                keepScreenOn = true
+                setKeepScreenOn(keepScreenOn)
 
                 setTerminalViewClient(
                     object : TerminalViewClient {
                         override fun onScale(scale: Float): Float {
                             if (scale < 0.9f || scale > 1.1f) {
                                 val delta = if (scale > 1.0f) 1 else -1
-                                val nextSize = (fontSizeSp + delta).coerceIn(MIN_FONT_SP, MAX_FONT_SP)
-                                if (nextSize != fontSizeSp) {
-                                    fontSizeSp = nextSize
+                                val current = latestFontSizeSp
+                                val nextSize = (current + delta).coerceIn(
+                                    DeckSettings.MIN_FONT_SP,
+                                    DeckSettings.MAX_FONT_SP
+                                )
+                                if (nextSize != current) {
+                                    appliedFontSizeSp = nextSize
                                     setTextSize(spToPx(context, nextSize))
+                                    post { latestOnFontSizeChanged(nextSize) }
                                 }
                                 return 1.0f
                             }
@@ -169,6 +179,13 @@ fun TerminalViewCompose(
             }
         },
         update = { view ->
+            if (appliedFontSizeSp != fontSizeSp) {
+                appliedFontSizeSp = fontSizeSp
+                view.setTextSize(spToPx(view.context, fontSizeSp))
+            }
+            if (view.keepScreenOn != keepScreenOn) {
+                view.keepScreenOn = keepScreenOn
+            }
             if (session != null && view.currentSession !== session) {
                 view.attachSession(session)
                 applyOledColorScheme(view)
@@ -205,5 +222,3 @@ private fun spToPx(context: Context, sp: Int): Int {
 }
 
 private const val TAG = "DeckTerminalView"
-private const val MIN_FONT_SP = 10
-private const val MAX_FONT_SP = 28

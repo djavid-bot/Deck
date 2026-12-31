@@ -188,7 +188,7 @@ class TerminalSessionService : Service() {
             else -> "/system/bin/sh"
         }
 
-        val args = if (shellPath.endsWith("/bash")) arrayOf("--noprofile", "--norc") else emptyArray()
+        val args = if (shellPath.endsWith("/bash")) arrayOf("bash", "--noprofile", "--norc") else emptyArray()
         val env = buildEnvironment(
             prefixPath = prefixDir.absolutePath,
             homePath = homeDir.absolutePath,

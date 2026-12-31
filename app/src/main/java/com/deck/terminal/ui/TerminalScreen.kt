@@ -1,17 +1,23 @@
 package com.deck.terminal.ui
 
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -19,14 +25,18 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,6 +49,11 @@ import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
+
+private enum class DeckTab(val glyph: String, val label: String) {
+    Terminal(">_", "Терминал"),
+    Commands("#", "Команды")
+}
 
 @Composable
 fun TerminalScreen(
@@ -161,6 +176,10 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
     val ctrlActiveState = remember { mutableStateOf(false) }
     val altActiveState = remember { mutableStateOf(false) }
     var terminalView by remember { mutableStateOf<TerminalView?>(null) }
+    var activeTab by rememberSaveable { mutableStateOf(DeckTab.Terminal) }
+
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     DisposableEffect(service, terminalView) {
         service.setOnScreenUpdatedListener {
@@ -171,69 +190,179 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        SessionTabsBar(
-            tabs = tabs,
-            activeHandle = activeSession?.mHandle,
-            onSelectSession = { handle -> service.selectSession(handle) },
-            onCreateSession = { service.createNewSession() },
-            onCloseSession = { handle -> service.closeSession(handle) }
-        )
+    LaunchedEffect(activeTab, terminalView) {
+        val view = terminalView
+        if (activeTab == DeckTab.Terminal) {
+            view?.visibility = View.VISIBLE
+            view?.post { view.onScreenUpdated() }
+        } else {
+            keyboardController?.hide()
+            view?.visibility = View.INVISIBLE
+        }
+    }
 
-        TerminalViewCompose(
-            session = activeSession,
-            screenUpdateVersion = screenVersion,
-            ctrlActiveState = ctrlActiveState,
-            altActiveState = altActiveState,
-            onConsumeCtrl = { ctrlActiveState.value = false },
-            onConsumeAlt = { altActiveState.value = false },
-            onTerminalViewReady = { view -> terminalView = view },
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(DeckColors.Background)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                SessionTabsBar(
+                    tabs = tabs,
+                    activeHandle = activeSession?.mHandle,
+                    onSelectSession = { handle -> service.selectSession(handle) },
+                    onCreateSession = { service.createNewSession() },
+                    onCloseSession = { handle -> service.closeSession(handle) }
+                )
+
+                TerminalViewCompose(
+                    session = activeSession,
+                    screenUpdateVersion = screenVersion,
+                    ctrlActiveState = ctrlActiveState,
+                    altActiveState = altActiveState,
+                    onConsumeCtrl = { ctrlActiveState.value = false },
+                    onConsumeAlt = { altActiveState.value = false },
+                    onTerminalViewReady = { view -> terminalView = view },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .background(DeckColors.Background)
+                )
+
+                ExtraKeysBar(
+                    ctrlActive = ctrlActiveState.value,
+                    altActive = altActiveState.value,
+                    onKeyAction = { action ->
+                        when (action) {
+                            ExtraKeyAction.ToggleCtrl -> {
+                                ctrlActiveState.value = !ctrlActiveState.value
+                            }
+
+                            ExtraKeyAction.ToggleAlt -> {
+                                altActiveState.value = !altActiveState.value
+                            }
+
+                            is ExtraKeyAction.Literal -> {
+                                val session = activeSession ?: return@ExtraKeysBar
+                                dispatchLiteralWithModifiers(
+                                    session = session,
+                                    literal = action.text,
+                                    ctrlActive = ctrlActiveState.value,
+                                    altActive = altActiveState.value
+                                )
+                                ctrlActiveState.value = false
+                                altActiveState.value = false
+                            }
+
+                            is ExtraKeyAction.SpecialKey -> {
+                                val session = activeSession ?: return@ExtraKeysBar
+                                dispatchSpecialKey(
+                                    session = session,
+                                    keyCode = action.keyCode,
+                                    fallbackSequence = action.fallbackSequence,
+                                    ctrlActive = ctrlActiveState.value,
+                                    altActive = altActiveState.value
+                                )
+                                ctrlActiveState.value = false
+                                altActiveState.value = false
+                            }
+                        }
+                    }
+                )
+            }
+
+            if (activeTab == DeckTab.Commands) {
+                CommandsScreen(
+                    onExecuteCommand = { macro ->
+                        val session = activeSession ?: service.ensureDefaultSession()
+                        if (session.isRunning) {
+                            val normalized = macro.command.replace("\r\n", "\n")
+                            val payload = if (macro.autoExecute) "$normalized\r" else normalized
+                            session.write(payload)
+                        }
+                        activeTab = DeckTab.Terminal
+                        if (!macro.autoExecute) {
+                            terminalView?.post {
+                                terminalView?.requestFocus()
+                                keyboardController?.show()
+                            }
+                        }
+                    }
+                )
+            }
+        }
+
+        if (activeTab != DeckTab.Terminal || !isImeVisible) {
+            DeckBottomBar(
+                activeTab = activeTab,
+                onSelectTab = { activeTab = it }
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeckBottomBar(
+    activeTab: DeckTab,
+    onSelectTab: (DeckTab) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(DeckColors.Background)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(DeckColors.Border)
         )
-
-        ExtraKeysBar(
-            ctrlActive = ctrlActiveState.value,
-            altActive = altActiveState.value,
-            onKeyAction = { action ->
-                when (action) {
-                    ExtraKeyAction.ToggleCtrl -> {
-                        ctrlActiveState.value = !ctrlActiveState.value
-                    }
-
-                    ExtraKeyAction.ToggleAlt -> {
-                        altActiveState.value = !altActiveState.value
-                    }
-
-                    is ExtraKeyAction.Literal -> {
-                        val session = activeSession ?: return@ExtraKeysBar
-                        dispatchLiteralWithModifiers(
-                            session = session,
-                            literal = action.text,
-                            ctrlActive = ctrlActiveState.value,
-                            altActive = altActiveState.value
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            DeckTab.entries.forEach { tab ->
+                val isSelected = tab == activeTab
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .clickable { onSelectTab(tab) }
+                ) {
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth(0.45f)
+                                .height(2.dp)
+                                .background(DeckColors.Accent)
                         )
-                        ctrlActiveState.value = false
-                        altActiveState.value = false
                     }
-
-                    is ExtraKeyAction.SpecialKey -> {
-                        val session = activeSession ?: return@ExtraKeysBar
-                        dispatchSpecialKey(
-                            session = session,
-                            keyCode = action.keyCode,
-                            fallbackSequence = action.fallbackSequence,
-                            ctrlActive = ctrlActiveState.value,
-                            altActive = altActiveState.value
+                    Row(
+                        modifier = Modifier.align(Alignment.Center),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = tab.glyph,
+                            color = if (isSelected) DeckColors.Accent else DeckColors.Muted,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
                         )
-                        ctrlActiveState.value = false
-                        altActiveState.value = false
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tab.label,
+                            color = if (isSelected) DeckColors.Foreground else DeckColors.Muted,
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            fontSize = 13.sp
+                        )
                     }
                 }
             }
-        )
+        }
     }
 }
 

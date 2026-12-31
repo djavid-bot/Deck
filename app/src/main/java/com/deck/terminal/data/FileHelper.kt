@@ -69,9 +69,12 @@ fun formatDisplayPath(target: File, homeDir: File, filesRoot: File): String {
     val targetPath = runCatching { target.canonicalPath }.getOrDefault(target.absolutePath)
     val homePath = runCatching { homeDir.canonicalPath }.getOrDefault(homeDir.absolutePath)
     val rootPath = runCatching { filesRoot.canonicalPath }.getOrDefault(filesRoot.absolutePath)
+    val sdPath = runCatching { getSdCardDir().canonicalPath }.getOrDefault(getSdCardDir().absolutePath)
     return when {
         targetPath == homePath -> "~"
         targetPath.startsWith(homePath + File.separator) -> "~/" + targetPath.removePrefix(homePath + File.separator)
+        targetPath == sdPath -> "/sdcard"
+        targetPath.startsWith(sdPath + File.separator) -> "/sdcard/" + targetPath.removePrefix(sdPath + File.separator)
         targetPath == rootPath -> "files"
         targetPath.startsWith(rootPath + File.separator) -> targetPath.removePrefix(rootPath + File.separator)
         else -> targetPath

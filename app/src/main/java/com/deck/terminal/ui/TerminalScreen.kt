@@ -52,6 +52,7 @@ import java.util.Locale
 
 private enum class DeckTab(val glyph: String, val label: String) {
     Terminal(">_", "Терминал"),
+    Files("~/", "Файлы"),
     Commands("#", "Команды")
 }
 
@@ -177,6 +178,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
     val altActiveState = remember { mutableStateOf(false) }
     var terminalView by remember { mutableStateOf<TerminalView?>(null) }
     var activeTab by rememberSaveable { mutableStateOf(DeckTab.Terminal) }
+    var savedFilesDir by rememberSaveable { mutableStateOf<String?>(null) }
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -272,6 +274,20 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                 )
             }
 
+            if (activeTab == DeckTab.Files) {
+                FilesScreen(
+                    savedDirPath = savedFilesDir,
+                    onDirChanged = { savedFilesDir = it },
+                    onOpenInTerminal = { cdCommand ->
+                        val session = activeSession ?: service.ensureDefaultSession()
+                        if (session.isRunning) {
+                            session.write("$cdCommand\r")
+                        }
+                        activeTab = DeckTab.Terminal
+                    }
+                )
+            }
+
             if (activeTab == DeckTab.Commands) {
                 CommandsScreen(
                     onExecuteCommand = { macro ->
@@ -293,7 +309,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
             }
         }
 
-        if (activeTab != DeckTab.Terminal || !isImeVisible) {
+        if (!isImeVisible) {
             DeckBottomBar(
                 activeTab = activeTab,
                 onSelectTab = { activeTab = it }
@@ -354,6 +370,8 @@ private fun DeckBottomBar(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = tab.label,
+                            maxLines = 1,
+                            softWrap = false,
                             color = if (isSelected) DeckColors.Foreground else DeckColors.Muted,
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,

@@ -11,6 +11,7 @@ import android.content.Intent
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.deck.terminal.BuildConfig
@@ -52,6 +53,10 @@ class TerminalSessionService : Service() {
 
     private val _screenUpdateVersion = MutableStateFlow(0L)
     val screenUpdateVersion: StateFlow<Long> = _screenUpdateVersion.asStateFlow()
+
+    private val _wakeLockHeld = MutableStateFlow(false)
+    val wakeLockHeld: StateFlow<Boolean> = _wakeLockHeld.asStateFlow()
+    private var wakeLock: PowerManager.WakeLock? = null
 
     private var onScreenUpdatedListener: (() -> Unit)? = null
 
@@ -153,6 +158,7 @@ class TerminalSessionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_EXIT_ALL) {
+            releaseWakeLock()
             terminateAllSessions()
             stopForegroundCompat()
             stopSelf()
@@ -165,8 +171,44 @@ class TerminalSessionService : Service() {
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onDestroy() {
+        releaseWakeLock()
         terminateAllSessions()
         super.onDestroy()
+    }
+
+    fun toggleWakeLock() {
+        if (_wakeLockHeld.value) releaseWakeLock() else acquireWakeLock()
+    }
+
+    private fun acquireWakeLock() {
+        runCatching {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return@runCatching
+            val lock = wakeLock ?: pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "Deck:TerminalWakeLock"
+            ).apply {
+                setReferenceCounted(false)
+                wakeLock = this
+            }
+            if (!lock.isHeld) {
+                lock.acquire()
+            }
+            _wakeLockHeld.value = lock.isHeld
+        }.onFailure { t ->
+            Log.e(TAG, "Failed to acquire WakeLock", t)
+        }
+    }
+
+    private fun releaseWakeLock() {
+        runCatching {
+            val lock = wakeLock
+            if (lock != null && lock.isHeld) {
+                lock.release()
+            }
+        }.onFailure { t ->
+            Log.e(TAG, "Failed to release WakeLock", t)
+        }
+        _wakeLockHeld.value = false
     }
 
     fun setOnScreenUpdatedListener(listener: (() -> Unit)?) {

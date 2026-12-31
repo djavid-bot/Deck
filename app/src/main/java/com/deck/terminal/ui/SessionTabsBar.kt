@@ -37,6 +37,8 @@ import com.deck.terminal.ui.theme.DeckColors
 fun SessionTabsBar(
     tabs: List<SessionTabInfo>,
     activeHandle: String?,
+    wakeLockHeld: Boolean = false,
+    onToggleWakeLock: () -> Unit = {},
     onSelectSession: (String) -> Unit,
     onCreateSession: () -> Unit,
     onCloseSession: (String) -> Unit,
@@ -72,6 +74,34 @@ fun SessionTabsBar(
                         onClose = { onCloseSession(tab.handle) }
                     )
                 }
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            val wakeShape = RoundedCornerShape(6.dp)
+            Box(
+                modifier = Modifier
+                    .height(32.dp)
+                    .clip(wakeShape)
+                    .background(if (wakeLockHeld) DeckColors.Accent else DeckColors.SurfaceElevated)
+                    .border(
+                        width = 1.dp,
+                        color = if (wakeLockHeld) DeckColors.Accent else DeckColors.Border,
+                        shape = wakeShape
+                    )
+                    .clickable(onClick = onToggleWakeLock)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "WAKE",
+                    color = if (wakeLockHeld) DeckColors.OnAccent else DeckColors.Muted,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    fontWeight = if (wakeLockHeld) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
 
             Spacer(modifier = Modifier.width(6.dp))

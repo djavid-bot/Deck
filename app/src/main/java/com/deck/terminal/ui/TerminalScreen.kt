@@ -173,6 +173,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
     val tabs by service.sessionTabs.collectAsState()
     val activeSession by service.activeSession.collectAsState()
     val screenVersion by service.screenUpdateVersion.collectAsState()
+    val wakeLockHeld by service.wakeLockHeld.collectAsState()
 
     val ctrlActiveState = remember { mutableStateOf(false) }
     val altActiveState = remember { mutableStateOf(false) }
@@ -213,6 +214,8 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                 SessionTabsBar(
                     tabs = tabs,
                     activeHandle = activeSession?.mHandle,
+                    wakeLockHeld = wakeLockHeld,
+                    onToggleWakeLock = { service.toggleWakeLock() },
                     onSelectSession = { handle -> service.selectSession(handle) },
                     onCreateSession = { service.createNewSession() },
                     onCloseSession = { handle -> service.closeSession(handle) }

@@ -29,7 +29,23 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.DECK_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.DECK_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ]; then
+            echo "Error: DECK_KEYSTORE_BASE64 or DECK_KEYSTORE_PASSWORD secret is missing!"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "${{ runner.temp }}/deck.jks"
+          keytool -list -keystore "${{ runner.temp }}/deck.jks" -storepass "$KEYSTORE_PASS" -alias deck >/dev/null
+          echo "Keystore verified successfully."
+
       - name: Assemble Debug APK
+        env:
+          DECK_KEYSTORE_PATH: ${{ runner.temp }}/deck.jks
+          DECK_KEYSTORE_PASSWORD: ${{ secrets.DECK_KEYSTORE_PASSWORD }}
         run: gradle :app:assembleDebug -PbuildNumber=${{ github.run_number }} --no-daemon
 
       - name: Rename APK artifact
@@ -49,7 +65,7 @@ jobs:
           tag_name: v0.1.0-b${{ github.run_number }}
           name: Deck v0.1.0 (Build ${{ github.run_number }})
           body: |
-            Automated debug build of **Deck** Android terminal (`com.deck.terminal`).
+            Automated build of **Deck** Android terminal (`com.deck.terminal`).
             - Target SDK: 28 (W^X execution enabled for `filesDir`)
             - Min SDK: 24 / Compile SDK: 34
             - Commit: ${{ github.sha }}

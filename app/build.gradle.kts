@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -7,6 +9,12 @@ plugins {
 val buildNumber: Int = providers.gradleProperty("buildNumber")
     .map { it.toIntOrNull() ?: 1 }
     .getOrElse(1)
+
+val deckKeystorePath: String? = System.getenv("DECK_KEYSTORE_PATH")
+val deckKeystorePassword: String? = System.getenv("DECK_KEYSTORE_PASSWORD")
+val hasDeckKeystore: Boolean = !deckKeystorePath.isNullOrBlank() &&
+    !deckKeystorePassword.isNullOrBlank() &&
+    File(deckKeystorePath).exists()
 
 android {
     namespace = "com.deck.terminal"
@@ -26,9 +34,23 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasDeckKeystore) {
+            create("deck") {
+                storeFile = File(deckKeystorePath!!)
+                storePassword = deckKeystorePassword
+                keyAlias = "deck"
+                keyPassword = deckKeystorePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasDeckKeystore) {
+                signingConfig = signingConfigs.getByName("deck")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -36,6 +58,9 @@ android {
         }
         debug {
             isDebuggable = true
+            if (hasDeckKeystore) {
+                signingConfig = signingConfigs.getByName("deck")
+            }
         }
     }
 

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,7 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -57,12 +61,15 @@ internal fun FileEditorView(
     hasUnsavedChanges: Boolean,
     isLoading: Boolean,
     statusText: String?,
+    smoothInput: Boolean = true,
     onContentChange: (String) -> Unit,
     onBack: () -> Unit,
     onSave: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
     val language = remember(file.name) { detectCodeLanguage(file.name) }
+    val fallbackCharWidthPx = remember(density) { with(density) { 8.dp.toPx() } }
 
     var fieldValue by remember(file.absolutePath) { mutableStateOf(TextFieldValue(content)) }
     var undoStack by remember(file.absolutePath) { mutableStateOf<List<TextFieldValue>>(emptyList()) }
@@ -75,6 +82,8 @@ internal fun FileEditorView(
 
     var gutterLabels by remember(file.absolutePath) { mutableStateOf("1") }
     var textLayout by remember(file.absolutePath) { mutableStateOf<TextLayoutResult?>(null) }
+    var isEditorFocused by remember(file.absolutePath) { mutableStateOf(false) }
+    val editorParticles = remember(file.absolutePath) { mutableStateListOf<GlyphParticle>() }
 
     val verticalScroll = rememberScrollState()
     val horizontalScroll = rememberScrollState()
@@ -99,6 +108,17 @@ internal fun FileEditorView(
 
     fun applyEdit(next: TextFieldValue) {
         if (next.text != fieldValue.text) {
+            if (smoothInput) {
+                textLayout?.let { layout ->
+                    spawnEditorParticle(
+                        oldValue = fieldValue,
+                        newValue = next,
+                        layout = layout,
+                        particles = editorParticles,
+                        fallbackCharWidthPx = fallbackCharWidthPx
+                    )
+                }
+            }
             undoStack = (undoStack + fieldValue).takeLast(MAX_HISTORY_STEPS)
             redoStack = emptyList()
             fieldValue = next
@@ -360,7 +380,7 @@ internal fun FileEditorView(
                             .fillMaxWidth()
                             .horizontalScroll(horizontalScroll)
                     }
-                    val fieldModifier = if (wordWrap) {
+                    val fieldModifier = (if (wordWrap) {
                         Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 420.dp)
@@ -368,7 +388,9 @@ internal fun FileEditorView(
                         Modifier
                             .widthIn(min = minEditorWidth)
                             .defaultMinSize(minHeight = 420.dp)
-                    }
+                    }).onFocusChanged { isEditorFocused = it.isFocused }
+
+                    val hideNativeCursor = smoothInput && isEditorFocused && fieldValue.selection.collapsed
 
                     Box(modifier = containerModifier) {
                         BasicTextField(
@@ -376,7 +398,9 @@ internal fun FileEditorView(
                             onValueChange = ::applyEdit,
                             modifier = fieldModifier,
                             textStyle = codeTextStyle,
-                            cursorBrush = SolidColor(DeckColors.Accent),
+                            cursorBrush = SolidColor(
+                                if (hideNativeCursor) Color.Transparent else DeckColors.Accent
+                            ),
                             visualTransformation = visualTransformation,
                             onTextLayout = { layoutResult ->
                                 textLayout = layoutResult
@@ -393,11 +417,98 @@ internal fun FileEditorView(
                                 innerTextField()
                             }
                         )
+
+                        if (smoothInput) {
+                            EditorSmoothOverlay(
+                                fieldValue = fieldValue,
+                                textLayout = textLayout,
+                                isFocused = isEditorFocused,
+                                fontSize = codeTextStyle.fontSize,
+                                particles = editorParticles,
+                                modifier = Modifier.matchParentSize()
+                            )
+                        }
                     }
                 }
             }
 
             EditorSymbolBar(onInsert = ::insertAtCursor)
+        }
+    }
+}
+
+private fun spawnEditorParticle(
+    oldValue: TextFieldValue,
+    newValue: TextFieldValue,
+    layout: TextLayoutResult,
+    particles: MutableList<GlyphParticle>,
+    fallbackCharWidthPx: Float
+) {
+    if (!oldValue.selection.collapsed || !newValue.selection.collapsed) return
+    val oldText = oldValue.text
+    val newText = newValue.text
+    val layoutLen = layout.layoutInput.text.length
+    val now = System.nanoTime()
+
+    if (newText.length == oldText.length + 1) {
+        val insertPos = newValue.selection.start - 1
+        if (insertPos in 0..oldText.length &&
+            oldText.regionMatches(0, newText, 0, insertPos) &&
+            oldText.regionMatches(insertPos, newText, insertPos + 1, oldText.length - insertPos)
+        ) {
+            val ch = newText[insertPos]
+            if (!ch.isWhitespace()) {
+                val safePos = insertPos.coerceIn(0, layoutLen)
+                val rect = runCatching { layout.getCursorRect(safePos) }.getOrNull() ?: return
+                val line = runCatching { layout.getLineForOffset(safePos) }.getOrNull() ?: return
+                val baseline = runCatching { layout.getLineBaseline(line) }.getOrNull() ?: return
+                val charW = if (layoutLen > 0) {
+                    runCatching { layout.getBoundingBox(0).width }.getOrNull()
+                        ?.takeIf { it > 0.5f } ?: fallbackCharWidthPx
+                } else {
+                    fallbackCharWidthPx
+                }
+                addParticle(
+                    particles,
+                    GlyphParticle(
+                        charText = ch.toString(),
+                        left = rect.left,
+                        top = rect.top,
+                        width = charW,
+                        height = rect.height,
+                        baseline = baseline,
+                        isInsertion = true,
+                        startNanos = now
+                    )
+                )
+            }
+        }
+    } else if (newText.length == oldText.length - 1) {
+        val delPos = newValue.selection.start
+        if (delPos in 0 until oldText.length &&
+            delPos < layoutLen &&
+            oldText.regionMatches(0, newText, 0, delPos) &&
+            oldText.regionMatches(delPos + 1, newText, delPos, newText.length - delPos)
+        ) {
+            val ch = oldText[delPos]
+            if (!ch.isWhitespace()) {
+                val box = runCatching { layout.getBoundingBox(delPos) }.getOrNull() ?: return
+                val line = runCatching { layout.getLineForOffset(delPos) }.getOrNull() ?: return
+                val baseline = runCatching { layout.getLineBaseline(line) }.getOrNull() ?: return
+                addParticle(
+                    particles,
+                    GlyphParticle(
+                        charText = ch.toString(),
+                        left = box.left,
+                        top = box.top,
+                        width = box.width.coerceAtLeast(fallbackCharWidthPx),
+                        height = box.height,
+                        baseline = baseline,
+                        isInsertion = false,
+                        startNanos = now
+                    )
+                )
+            }
         }
     }
 }

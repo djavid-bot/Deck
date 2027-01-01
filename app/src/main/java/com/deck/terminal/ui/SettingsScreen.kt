@@ -193,6 +193,13 @@ fun SettingsScreen(
             }
 
             SettingsToggleCard(
+                title = "Плавный ввод",
+                subtitle = "Скользящий курсор и мягкая печать/удаление букв",
+                checked = settings.smoothInput,
+                onCheckedChange = { onUpdate(settings.copy(smoothInput = it)) }
+            )
+
+            SettingsToggleCard(
                 title = "Виброотклик клавиш",
                 subtitle = "Лёгкая отдача при нажатии ESC, TAB, CTRL и стрелок",
                 checked = settings.hapticExtraKeys,

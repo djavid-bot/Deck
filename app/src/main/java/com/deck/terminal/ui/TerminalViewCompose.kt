@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -27,6 +28,7 @@ fun TerminalViewCompose(
     screenUpdateVersion: Long,
     fontSizeSp: Int,
     keepScreenOn: Boolean,
+    smoothInput: Boolean,
     onFontSizeChanged: (Int) -> Unit,
     ctrlActiveState: State<Boolean>,
     altActiveState: State<Boolean>,
@@ -36,7 +38,9 @@ fun TerminalViewCompose(
     modifier: Modifier = Modifier
 ) {
     var appliedFontSizeSp by remember { mutableIntStateOf(fontSizeSp) }
+    var appliedSmoothInput by remember { mutableStateOf(smoothInput) }
     val latestFontSizeSp by rememberUpdatedState(fontSizeSp)
+    val latestSmoothInput by rememberUpdatedState(smoothInput)
     val latestOnFontSizeChanged by rememberUpdatedState(onFontSizeChanged)
     val latestConsumeCtrl by rememberUpdatedState(onConsumeCtrl)
     val latestConsumeAlt by rememberUpdatedState(onConsumeAlt)
@@ -133,7 +137,7 @@ fun TerminalViewCompose(
                         }
 
                         override fun onEmulatorSet() {
-                            applyOledColorScheme(this@apply)
+                            applyOledColorScheme(this@apply, hideNativeCursor = latestSmoothInput)
                         }
 
                         override fun logError(tag: String?, message: String?) {
@@ -186,9 +190,13 @@ fun TerminalViewCompose(
             if (view.keepScreenOn != keepScreenOn) {
                 view.keepScreenOn = keepScreenOn
             }
+            if (appliedSmoothInput != smoothInput) {
+                appliedSmoothInput = smoothInput
+                applyOledColorScheme(view, hideNativeCursor = smoothInput)
+            }
             if (session != null && view.currentSession !== session) {
                 view.attachSession(session)
-                applyOledColorScheme(view)
+                applyOledColorScheme(view, hideNativeCursor = smoothInput)
                 view.requestFocus()
             }
             if (screenUpdateVersion >= 0L) {
@@ -198,12 +206,12 @@ fun TerminalViewCompose(
     )
 }
 
-private fun applyOledColorScheme(terminalView: TerminalView) {
+private fun applyOledColorScheme(terminalView: TerminalView, hideNativeCursor: Boolean) {
     val emulator = terminalView.currentSession?.emulator ?: return
     val colors = emulator.mColors.mCurrentColors
     colors[TextStyle.COLOR_INDEX_BACKGROUND] = 0xFF000000.toInt()
     colors[TextStyle.COLOR_INDEX_FOREGROUND] = 0xFFF4F4F5.toInt()
-    colors[TextStyle.COLOR_INDEX_CURSOR] = 0xFFFFFFFF.toInt()
+    colors[TextStyle.COLOR_INDEX_CURSOR] = if (hideNativeCursor) 0x00000000 else 0xFFFFFFFF.toInt()
     terminalView.setBackgroundColor(0xFF000000.toInt())
     terminalView.onScreenUpdated()
 }

@@ -259,11 +259,18 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                     onCloseSession = { handle -> service.closeSession(handle) }
                 )
 
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .background(DeckColors.Background)
+                ) {
                 TerminalViewCompose(
                     session = activeSession,
                     screenUpdateVersion = screenVersion,
                     fontSizeSp = settings.fontSizeSp,
                     keepScreenOn = settings.keepScreenOn,
+                    smoothInput = settings.smoothInput,
                     onFontSizeChanged = { newSize ->
                         updateSettings(settings.copy(fontSizeSp = newSize))
                     },
@@ -273,10 +280,21 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                     onConsumeAlt = { altActiveState.value = false },
                     onTerminalViewReady = { view -> terminalView = view },
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxSize()
                         .fillMaxWidth()
                         .background(DeckColors.Background)
                 )
+                    if (settings.smoothInput && activeTab == DeckTab.Terminal && !showSettings) {
+                        TerminalSmoothOverlay(
+                            terminalView = terminalView,
+                            session = activeSession,
+                            screenUpdateVersion = screenVersion,
+                            fontSizeSp = settings.fontSizeSp,
+                            cursorStyle = settings.cursorStyle,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
 
                 ExtraKeysBar(
                     ctrlActive = ctrlActiveState.value,
@@ -324,6 +342,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
             if (activeTab == DeckTab.Files) {
                 FilesScreen(
                     savedDirPath = savedFilesDir,
+                    smoothInput = settings.smoothInput,
                     onDirChanged = { savedFilesDir = it },
                     onOpenInTerminal = { cdCommand ->
                         val session = activeSession ?: service.ensureDefaultSession()

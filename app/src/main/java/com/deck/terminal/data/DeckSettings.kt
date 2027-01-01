@@ -18,7 +18,8 @@ data class DeckSettings(
     val fontSizeSp: Int = DEFAULT_FONT_SP,
     val cursorStyle: Int = CursorStyles.BLOCK,
     val hapticExtraKeys: Boolean = true,
-    val keepScreenOn: Boolean = true
+    val keepScreenOn: Boolean = true,
+    val smoothInput: Boolean = true
 ) {
     companion object {
         const val MIN_FONT_SP = 10
@@ -38,11 +39,13 @@ class DeckSettingsRepository(context: Context) {
             .takeIf { it in 0..2 } ?: CursorStyles.BLOCK
         val haptic = prefs.getBoolean(KEY_HAPTIC_EXTRA_KEYS, true)
         val keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true)
+        val smoothInput = prefs.getBoolean(KEY_SMOOTH_INPUT, true)
         return DeckSettings(
             fontSizeSp = fontSize,
             cursorStyle = cursorStyle,
             hapticExtraKeys = haptic,
-            keepScreenOn = keepScreenOn
+            keepScreenOn = keepScreenOn,
+            smoothInput = smoothInput
         )
     }
 
@@ -55,6 +58,7 @@ class DeckSettingsRepository(context: Context) {
             .putInt(KEY_CURSOR_STYLE, settings.cursorStyle.coerceIn(0, 2))
             .putBoolean(KEY_HAPTIC_EXTRA_KEYS, settings.hapticExtraKeys)
             .putBoolean(KEY_KEEP_SCREEN_ON, settings.keepScreenOn)
+            .putBoolean(KEY_SMOOTH_INPUT, settings.smoothInput)
             .apply()
     }
 
@@ -64,5 +68,6 @@ class DeckSettingsRepository(context: Context) {
         private const val KEY_CURSOR_STYLE = "cursor_style"
         private const val KEY_HAPTIC_EXTRA_KEYS = "haptic_extra_keys"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        private const val KEY_SMOOTH_INPUT = "smooth_input"
     }
 }

@@ -69,6 +69,7 @@ fun FilesScreen(
     savedDirPath: String?,
     onDirChanged: (String) -> Unit,
     onOpenInTerminal: (String) -> Unit,
+    smoothInput: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -271,6 +272,7 @@ fun FilesScreen(
                 hasUnsavedChanges = hasUnsavedChanges,
                 isLoading = editorLoading,
                 statusText = editorStatus,
+                smoothInput = smoothInput,
                 onContentChange = {
                     editorText = it
                     if (editorStatus != null) editorStatus = null

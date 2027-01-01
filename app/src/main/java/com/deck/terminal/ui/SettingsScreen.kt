@@ -1,6 +1,8 @@
 package com.deck.terminal.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,17 +24,28 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deck.terminal.data.CursorStyles
 import com.deck.terminal.data.DeckSettings
+import com.deck.terminal.data.defaultBackupFileName
+import com.deck.terminal.data.exportDeckBackup
+import com.deck.terminal.data.importDeckBackup
 import com.deck.terminal.ui.theme.DeckColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(
@@ -42,6 +55,44 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+    var backupIsError by remember { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { exportDeckBackup(context, uri) }
+            res.onSuccess { stats ->
+                backupIsError = false
+                backupStatus = "Бэкап сохранён · команд: ${stats.commandsCount}, SSH: ${stats.sshCount}"
+            }.onFailure { err ->
+                backupIsError = true
+                backupStatus = "Ошибка экспорта: ${err.message ?: "нет доступа"}"
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { importDeckBackup(context, uri) }
+            res.onSuccess { restored ->
+                onUpdate(restored.settings)
+                backupIsError = false
+                backupStatus = "Восстановлено · команд: ${restored.commandsCount}, SSH: ${restored.sshCount}"
+            }.onFailure { err ->
+                backupIsError = true
+                backupStatus = "Ошибка импорта: ${err.message ?: "неверный файл"}"
+            }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -130,9 +181,7 @@ fun SettingsScreen(
                     StepButton(
                         label = "−",
                         enabled = settings.fontSizeSp > DeckSettings.MIN_FONT_SP,
-                        onClick = {
-                            onUpdate(settings.copy(fontSizeSp = settings.fontSizeSp - 1))
-                        }
+                        onClick = { onUpdate(settings.copy(fontSizeSp = settings.fontSizeSp - 1)) }
                     )
 
                     Text(
@@ -146,9 +195,7 @@ fun SettingsScreen(
                     StepButton(
                         label = "+",
                         enabled = settings.fontSizeSp < DeckSettings.MAX_FONT_SP,
-                        onClick = {
-                            onUpdate(settings.copy(fontSizeSp = settings.fontSizeSp + 1))
-                        }
+                        onClick = { onUpdate(settings.copy(fontSizeSp = settings.fontSizeSp + 1)) }
                     )
                 }
             }
@@ -212,6 +259,67 @@ fun SettingsScreen(
                 checked = settings.keepScreenOn,
                 onCheckedChange = { onUpdate(settings.copy(keepScreenOn = it)) }
             )
+
+            SettingsCard(
+                title = "Резервная копия",
+                subtitle = "Настройки, библиотека команд и SSH-профили в одном JSON"
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val btnShape = RoundedCornerShape(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(btnShape)
+                            .background(DeckColors.Accent)
+                            .clickable { exportLauncher.launch(defaultBackupFileName()) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Экспорт JSON",
+                            color = DeckColors.OnAccent,
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(btnShape)
+                            .background(DeckColors.SurfaceElevated)
+                            .border(1.dp, DeckColors.BorderStrong, btnShape)
+                            .clickable {
+                                importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                            }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Восстановить",
+                            color = DeckColors.Foreground,
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                if (!backupStatus.isNullOrBlank()) {
+                    Text(
+                        text = backupStatus.orEmpty(),
+                        color = if (backupIsError) DeckColors.Error else DeckColors.Foreground,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(4.dp))
 

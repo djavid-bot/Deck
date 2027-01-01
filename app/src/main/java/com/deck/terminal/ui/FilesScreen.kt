@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.deck.terminal.data.FileEntry
 import com.deck.terminal.data.GitRepoSummary
+import com.deck.terminal.data.WifiShareManager
 import com.deck.terminal.data.findGitRoot
 import com.deck.terminal.data.loadGitRepoSummary
 import com.deck.terminal.data.buildTerminalCdCommand
@@ -116,6 +118,7 @@ fun FilesScreen(
     var showGitPanel by remember { mutableStateOf(false) }
     var gitRepoRoot by remember { mutableStateOf<File?>(null) }
     var gitSummary by remember { mutableStateOf<GitRepoSummary?>(null) }
+    val wifiState by WifiShareManager.state.collectAsState()
 
     val hasUnsavedChanges = editingFile != null && editorText != originalText
     val canGoUp = remember(currentDir, filesRoot, sdCardDir) {
@@ -263,6 +266,10 @@ fun FilesScreen(
             editingFile = null
             editorStatus = null
         }
+    }
+
+    LaunchedEffect(wifiState.uploadedCount) {
+        if (wifiState.uploadedCount > 0) refreshTick++
     }
 
     LaunchedEffect(currentDir, refreshTick) {
@@ -445,6 +452,18 @@ fun FilesScreen(
                         onClick = { showHidden = !showHidden }
                     )
                     QuickPathChip(
+                        label = if (wifiState.isRunning && wifiState.rootDir != null && isSameFile(wifiState.rootDir!!, currentDir)) "Wi-Fi: вкл" else "Wi-Fi",
+                        selected = wifiState.isRunning,
+                        onClick = {
+                            val same = wifiState.rootDir?.let { isSameFile(it, currentDir) } == true
+                            if (wifiState.isRunning && same) {
+                                WifiShareManager.stop()
+                            } else {
+                                WifiShareManager.start(currentDir)
+                            }
+                        }
+                    )
+                    QuickPathChip(
                         label = "Обновить",
                         selected = false,
                         onClick = {
@@ -460,6 +479,13 @@ fun FilesScreen(
                         .height(1.dp)
                         .background(DeckColors.Border)
                 )
+
+                    if (wifiState.isRunning || wifiState.error != null) {
+                        WifiShareBanner(
+                            state = wifiState,
+                            onStop = { WifiShareManager.stop() }
+                        )
+                    }
 
                     gitSummary?.let { summary ->
                         GitRepoBanner(

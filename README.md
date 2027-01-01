@@ -21,8 +21,6 @@
 <p>
   <a href="https://github.com/djavid-bot/Deck/releases/latest"><strong>Скачать APK</strong></a>
   &nbsp;·&nbsp;
-  <a href="#скриншоты">Скриншоты</a>
-  &nbsp;·&nbsp;
   <a href="#возможности">Возможности</a>
   &nbsp;·&nbsp;
   <a href="#установка-и-обновление">Установка</a>
@@ -37,31 +35,6 @@
 ---
 
 **Deck** (`com.deck.terminal`) построен поверх движка `termux/termux-app`, но спроектирован с нуля под удобную работу с экрана телефона: чисто чёрный `#000000` OLED-интерфейс, быстрые вкладки без консольной рутины и всё необходимое для разработки и администрирования в одном приложении.
-
-## Скриншоты
-
-<div align="center">
-<table>
-  <tr>
-    <td align="center">
-      <img src="assets/screenshots/terminal.jpg" width="190" alt="Терминал Deck" /><br />
-      <sub><b>Терминал</b></sub>
-    </td>
-    <td align="center">
-      <img src="assets/screenshots/files-git.jpg" width="190" alt="Файлы и Git-панель" /><br />
-      <sub><b>Файлы и Git</b></sub>
-    </td>
-    <td align="center">
-      <img src="assets/screenshots/ai.jpg" width="190" alt="AI-ассистент" /><br />
-      <sub><b>AI-ассистент</b></sub>
-    </td>
-    <td align="center">
-      <img src="assets/screenshots/sys.jpg" width="190" alt="Системный монитор SYS" /><br />
-      <sub><b>SYS и PKG</b></sub>
-    </td>
-  </tr>
-</table>
-</div>
 
 ## Возможности
 

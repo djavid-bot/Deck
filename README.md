@@ -4,7 +4,11 @@
 
 # Deck
 
-**Минималистичный OLED-терминал для Android с AI-ассистентом, файловым менеджером, Git-панелью, SFTP-редактором и Wi-Fi сервером**
+**Minimalist OLED Android terminal with built-in AI assistant, file manager, Git panel, SFTP editor, and Wi-Fi server**
+
+<p>
+  <strong>English</strong> &nbsp;|&nbsp; <a href="README.ru.md">Русский</a>
+</p>
 
 <p>
   <a href="https://github.com/djavid-bot/Deck/releases/latest">
@@ -19,72 +23,73 @@
 </p>
 
 <p>
-  <a href="https://github.com/djavid-bot/Deck/releases/latest"><strong>Скачать APK</strong></a>
+  <a href="https://github.com/djavid-bot/Deck/releases/latest"><strong>Download APK</strong></a>
   &nbsp;·&nbsp;
-  <a href="#возможности">Возможности</a>
+  <a href="#features">Features</a>
   &nbsp;·&nbsp;
-  <a href="#установка-и-обновление">Установка</a>
+  <a href="#installation">Installation</a>
   &nbsp;·&nbsp;
-  <a href="#стек-и-архитектура">Архитектура</a>
+  <a href="#architecture">Architecture</a>
   &nbsp;·&nbsp;
-  <a href="#история-версий">История версий</a>
+  <a href="#changelog">Changelog</a>
 </p>
 
 </div>
 
 ---
 
-**Deck** (`com.deck.terminal`) построен поверх движка `termux/termux-app`, но спроектирован с нуля под удобную работу с экрана телефона: чисто чёрный `#000000` OLED-интерфейс, быстрые вкладки без консольной рутины и всё необходимое для разработки и администрирования в одном приложении.
+**Deck** (`com.deck.terminal`) is built on top of `termux/termux-app` and designed from the ground up for mobile ergonomics: pure `#000000` OLED UI, fast tab navigation without CLI friction, and essential dev/ops tools in one lightweight app.
 
-## Возможности
+## Features
 
-| Раздел | Что внутри |
+| Section | Highlights |
 | :--- | :--- |
-| **`>_` Терминал** | Мультисессии, `proot` + изолированный `apt`/`bash`, фоновый сервис с `WAKE`, `ExtraKeysBar`, плавный ввод со скользящим курсором, настройка шрифта (включая щипок двумя пальцами) и стиля курсора. |
-| **`AI` Ассистент** | Встроенный чат с поддержкой **Gemini**, **OpenRouter**, **OpenAI**, **Groq** и локального **Ollama**. Кнопка **«⚡ Разобрать ошибку»** забирает последние 50 строк терминала и сразу выдаёт готовую команду-фикс с кнопками `▶ Выполнить` и `Вставить`. |
-| **`HIST` и `LOG`** | **`HIST`** — мгновенный поиск по истории команд без дублей. **`LOG`** (Output Inspector) — построчное копирование, поиск по буферу вывода и автоопределение ссылок (`http`/`https`/`localhost`). |
-| **`~/` Файлы и редактор** | Быстрый доступ к `~ Home`, `/sdcard`, `Загрузки` и `usr`. Копирование/перемещение между каталогами, упаковка в `.zip` и распаковка `.zip` / `.tar.*`, `chmod +x`, системный `Share`. Редактор кода с подсветкой синтаксиса, `Undo/Redo`, поиском и запуском скриптов (`▶ Run`). |
-| **`GIT` Панель** | Автоопределение репозиториев во вкладке «Файлы»: текущая ветка, счётчик изменений, цветной просмотр `git diff`, `Commit`, `Pull`, `Push` и лента последних коммитов. |
-| **`WI-FI` Сервер** | Встроенный локальный HTTP-сервер на Kotlin для раздачи текущей папки в браузер на ПК или другом устройстве — скачивание и загрузка файлов по Wi-Fi без кабеля и сторонних пакетов. |
-| **`#` Команды, `PKG` и `SYS`** | Библиотека макросов по категориям (`ENTER` / `ВСТАВКА`), визуальный менеджер пакетов **`PKG`** (`apt`/`dpkg` + `Upgrade`) и системный монитор **`SYS`** (RAM, хранилище, локальный IP и список процессов с кнопкой `Kill`). |
-| **`@` SSH и SFTP** | Профили серверов, генерация и копирование `ed25519`-ключей, подключение в отдельной вкладке и **удалённый файловый менеджер + редактор по SFTP** (`mwiede/jsch`) для правки конфигов прямо на VPS. |
-| **`⚙` Бэкап** | Экспорт и восстановление всех настроек, библиотеки команд и SSH-профилей в один JSON-файл. |
+| **`>_` Terminal** | Multi-session tabs, `proot` + isolated `apt`/`bash`, background `ForegroundService` with `WAKE`, `ExtraKeysBar`, smooth typing with gliding cursor, pinch-to-zoom font sizing, and cursor styles. |
+| **`AI` Assistant** | Built-in chat supporting **Gemini**, **OpenRouter**, **OpenAI**, **Groq**, and local **Ollama**. **⚡ Debug error** grabs the last 50 terminal lines and returns ready-to-run fix commands (`▶ Run` / `Insert`). |
+| **`HIST` & `LOG`** | **`HIST`** — instant deduplicated command history search. **`LOG`** (Output Inspector) — line-by-line copy, output filtering, and automatic URL detection (`http`/`https`/`localhost`). |
+| **`~/` Files & Editor** | Quick access to `~ Home`, `/sdcard`, `Downloads`, and `usr`. Copy/move across folders, `.zip` compression, `.zip`/`.tar.*` extraction, `chmod +x`, system `Share`, plus a code editor with syntax highlighting, `Undo/Redo`, search, and `▶ Run`. |
+| **`GIT` Panel** | Auto-detects Git repositories inside the Files tab: active branch, modified counter, colored `git diff`, `Commit`, `Pull`, `Push`, and recent commit log. |
+| **`WI-FI` Server** | Built-in Kotlin HTTP server to browse, download, and upload files in the current folder from any PC or mobile browser over Wi-Fi—no cables or extra packages needed. |
+| **`#` Commands, `PKG` & `SYS`** | Categorized command macros (`ENTER` / `INSERT`), visual **`PKG`** package manager (`apt`/`dpkg` + `Upgrade`), and **`SYS`** monitor (RAM, storage, local IP, and Deck processes with `Kill`). |
+| **`@` SSH & SFTP** | Server profiles, `ed25519` key generation and copying, one-tap terminal sessions, and a **remote SFTP file manager & code editor** (`mwiede/jsch`) for editing configs directly on your VPS. |
+| **`⚙` Settings & Backup** | **EN / RU localization** with automatic system language detection and instant in-app switching (`Auto / Русский / English`), plus single-file JSON backup & restore for settings, macros, and SSH profiles. |
 
-## Установка и обновление
+## Installation
 
-1. Открой страницу [**Releases**](https://github.com/djavid-bot/Deck/releases/latest) и скачай последний `Deck-v*.apk`.
-2. Установи APK на Android 7.0 или выше.
-3. При первом запуске Deck автоматически загрузит и настроит Linux-окружение.
+1. Open [**Releases**](https://github.com/djavid-bot/Deck/releases/latest) and download the latest `Deck-v*.apk`.
+2. Install the APK on Android 7.0 or higher.
+3. On first launch, Deck automatically downloads and configures the Linux bootstrap environment.
 
-> Все релизные APK подписываются постоянным ключом через GitHub Actions — новые версии ставятся **поверх** установленного Deck без потери настроек, макросов, SSH-профилей и файлов в `~ Home`.
+> All release APKs are signed with a consistent keystore via GitHub Actions—updates install cleanly **on top** of existing Deck versions without losing settings, command macros, SSH profiles, or files in `~ Home`.
 
-## Стек и архитектура
+## Architecture
 
-| Компонент | Технология |
+| Component | Stack |
 | :--- | :--- |
-| Язык и UI | Kotlin 2.0, Jetpack Compose, Material 3 (OLED `#000000`) |
-| Эмулятор терминала | `com.github.termux.termux-app` (`terminal-emulator`, `terminal-view`) + `proot` |
-| Удалённый доступ | OpenSSH (клиент в окружении) + `com.github.mwiede:jsch` (SFTP) |
-| Сеть и утилиты | Встроенный HTTP-сервер на `ServerSocket`, AI-клиент на `HttpURLConnection`, `ZipInputStream`/`ZipOutputStream` |
-| CI / CD | GitHub Actions — автоматическая сборка, подпись и публикация Release APK |
+| Language & UI | Kotlin 2.0, Jetpack Compose, Material 3 (OLED `#000000`) |
+| Terminal Engine | `com.github.termux.termux-app` (`terminal-emulator`, `terminal-view`) + `proot` |
+| Remote Access | OpenSSH (in-environment client) + `com.github.mwiede:jsch` (SFTP) |
+| Networking & Utils | Built-in `ServerSocket` HTTP server, `HttpURLConnection` AI client, `ZipInputStream`/`ZipOutputStream` |
+| CI / CD | GitHub Actions — automated builds, signing, and Release APK publishing |
 
-## История версий
+## Changelog
 
 <details>
-<summary><strong>Показать changelog (v1.0.0 — v1.9.0)</strong></summary>
+<summary><strong>Show changelog (v1.0.0 — v1.9.0)</strong></summary>
 
-* **`v1.8.0`** — удалённый файловый менеджер и редактор кода по SSH/SFTP.
-* **`v1.7.0`** — встроенный AI-ассистент с разбором ошибок терминала и системный монитор (`SYS`).
-* **`v1.6.0`** — менеджер пакетов (`PKG`), копирование/перемещение файлов и работа с `.zip` / `.tar.*` архивами.
-* **`v1.5.0`** — встроенный Wi-Fi HTTP-сервер для обмена файлами и JSON-бэкап настроек, макросов и SSH.
-* **`v1.4.0`** — поиск по истории команд (`HIST`) и визуальная Git-панель во вкладке «Файлы».
-* **`v1.3.0`** — кнопка `▶ Run` в редакторе, переключение `chmod +x` и системный `Share`.
-* **`v1.2.0`** — Output Inspector (`LOG`) с построчным копированием, поиском и автоопределением ссылок.
-* **`v1.1.0`** — плавный ввод, удаление и скользящий курсор в терминале и редакторе.
-* **`v1.0.0`** — базовый OLED-терминал, файловый менеджер, редактор кода, библиотека команд и SSH-менеджер.
+* **`v1.9.0`** — Full EN / RU localization with automatic system locale detection, instant language switcher in Settings, and dynamic command title translation.
+* **`v1.8.0`** — Remote SSH/SFTP file manager and code editor.
+* **`v1.7.0`** — Built-in AI assistant with terminal error debugging and system monitor (`SYS`).
+* **`v1.6.0`** — Package manager (`PKG`), copy/move file operations, and `.zip` / `.tar.*` archive support.
+* **`v1.5.0`** — Built-in Wi-Fi HTTP file server and JSON backup/restore for settings, macros, and SSH profiles.
+* **`v1.4.0`** — Command history search (`HIST`) and visual Git panel in the Files tab.
+* **`v1.3.0`** — `▶ Run` script execution from the editor, `chmod +x` toggle, and Android `Share`.
+* **`v1.2.0`** — Output Inspector (`LOG`) with line copy, search, and link detection.
+* **`v1.1.0`** — Smooth typing, deletion animations, and gliding cursor in terminal and editor.
+* **`v1.0.0`** — Initial OLED terminal, file manager, code editor, command macros, and SSH manager.
 
 </details>
 
-## Лицензия
+## License
 
-Проект распространяется под лицензией [GPL-3.0](LICENSE).
+Licensed under the [GPL-3.0](LICENSE) license.

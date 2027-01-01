@@ -114,8 +114,8 @@ fun importDeckBackup(context: Context, uri: Uri): Result<BackupRestoreResult> = 
     }
 
     val commandsArr = root.optJSONArray("commands")
-    val restoredCommands = if (commandsArr != null) {
-        buildList(commandsArr.length()) {
+    val restoredCommands: List<CommandMacro>? = if (commandsArr != null) {
+        buildList<CommandMacro>(commandsArr.length()) {
             for (i in 0 until commandsArr.length()) {
                 val obj = commandsArr.optJSONObject(i) ?: continue
                 val title = obj.optString("title").trim()
@@ -141,8 +141,8 @@ fun importDeckBackup(context: Context, uri: Uri): Result<BackupRestoreResult> = 
     }
 
     val sshArr = root.optJSONArray("sshProfiles")
-    val restoredSsh = if (sshArr != null) {
-        buildList(sshArr.length()) {
+    val restoredSsh: List<SshProfile>? = if (sshArr != null) {
+        buildList<SshProfile>(sshArr.length()) {
             for (i in 0 until sshArr.length()) {
                 val obj = sshArr.optJSONObject(i) ?: continue
                 val host = obj.optString("host").trim()

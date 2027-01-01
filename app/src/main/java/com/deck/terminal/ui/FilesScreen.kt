@@ -48,6 +48,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.deck.terminal.data.FileEntry
+import com.deck.terminal.data.GitRepoSummary
+import com.deck.terminal.data.findGitRoot
+import com.deck.terminal.data.loadGitRepoSummary
 import com.deck.terminal.data.buildTerminalCdCommand
 import com.deck.terminal.data.ensureStorageSymlinks
 import com.deck.terminal.data.formatDisplayPath
@@ -110,6 +113,9 @@ fun FilesScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<FileEntry?>(null) }
     var deleteTarget by remember { mutableStateOf<FileEntry?>(null) }
+    var showGitPanel by remember { mutableStateOf(false) }
+    var gitRepoRoot by remember { mutableStateOf<File?>(null) }
+    var gitSummary by remember { mutableStateOf<GitRepoSummary?>(null) }
 
     val hasUnsavedChanges = editingFile != null && editorText != originalText
     val canGoUp = remember(currentDir, filesRoot, sdCardDir) {
@@ -259,6 +265,17 @@ fun FilesScreen(
         }
     }
 
+    LaunchedEffect(currentDir, refreshTick) {
+        val foundRoot = withContext(Dispatchers.IO) { findGitRoot(currentDir, filesRoot) }
+        gitRepoRoot = foundRoot
+        gitSummary = if (foundRoot != null) {
+            withContext(Dispatchers.IO) { loadGitRepoSummary(context, foundRoot) }
+        } else {
+            showGitPanel = false
+            null
+        }
+    }
+
     LaunchedEffect(currentDir, showHidden, refreshTick) {
         isLoading = true
         entries = withContext(Dispatchers.IO) {
@@ -267,8 +284,11 @@ fun FilesScreen(
         isLoading = false
     }
 
-    BackHandler(enabled = editingFile != null || canGoUp) {
-        if (editingFile != null) {
+    BackHandler(enabled = showGitPanel || editingFile != null || canGoUp) {
+        if (showGitPanel) {
+            showGitPanel = false
+            refreshTick++
+        } else if (editingFile != null) {
             requestCloseEditor()
         } else if (canGoUp) {
             currentDir.parentFile?.let(::navigateTo)
@@ -286,7 +306,20 @@ fun FilesScreen(
             )
     ) {
         val openFile = editingFile
-        if (openFile != null) {
+        val activeGitRoot = gitRepoRoot
+        if (showGitPanel && activeGitRoot != null) {
+            GitPanelScreen(
+                repoRoot = activeGitRoot,
+                onBack = {
+                    showGitPanel = false
+                    refreshTick++
+                },
+                onOpenTerminalCommand = { cmd ->
+                    showGitPanel = false
+                    onOpenInTerminal(cmd)
+                }
+            )
+        } else if (openFile != null) {
             FileEditorView(
                 file = openFile,
                 displayPath = formatDisplayPath(openFile, homeDir, filesRoot),
@@ -427,6 +460,13 @@ fun FilesScreen(
                         .height(1.dp)
                         .background(DeckColors.Border)
                 )
+
+                    gitSummary?.let { summary ->
+                        GitRepoBanner(
+                            summary = summary,
+                            onOpen = { showGitPanel = true }
+                        )
+                    }
 
                 if (!statusBanner.isNullOrBlank()) {
                     Row(

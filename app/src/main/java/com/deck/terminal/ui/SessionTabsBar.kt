@@ -40,6 +40,7 @@ fun SessionTabsBar(
     activeHandle: String?,
     wakeLockHeld: Boolean = false,
     onToggleWakeLock: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
     onOpenInspector: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onSelectSession: (String) -> Unit,
@@ -79,7 +80,7 @@ fun SessionTabsBar(
                 }
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(5.dp))
 
             val chipShape = RoundedCornerShape(6.dp)
             Box(
@@ -88,22 +89,45 @@ fun SessionTabsBar(
                     .clip(chipShape)
                     .background(DeckColors.SurfaceElevated)
                     .border(1.dp, DeckColors.Border, chipShape)
-                    .clickable(onClick = onOpenInspector)
-                    .padding(horizontal = 8.dp),
+                    .clickable(onClick = onOpenHistory)
+                    .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "LOG",
+                    text = "HIST",
                     color = DeckColors.Foreground,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     softWrap = false
                 )
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+
+            Box(
+                modifier = Modifier
+                    .height(32.dp)
+                    .clip(chipShape)
+                    .background(DeckColors.SurfaceElevated)
+                    .border(1.dp, DeckColors.Border, chipShape)
+                    .clickable(onClick = onOpenInspector)
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "LOG",
+                    color = DeckColors.Foreground,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
+            Spacer(modifier = Modifier.width(4.dp))
 
             Box(
                 modifier = Modifier
@@ -116,21 +140,21 @@ fun SessionTabsBar(
                         shape = chipShape
                     )
                     .clickable(onClick = onToggleWakeLock)
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "WAKE",
                     color = if (wakeLockHeld) DeckColors.OnAccent else DeckColors.Muted,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = if (wakeLockHeld) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     softWrap = false
                 )
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
 
             Box(
                 modifier = Modifier
@@ -149,7 +173,7 @@ fun SessionTabsBar(
                 )
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
 
             Box(
                 modifier = Modifier

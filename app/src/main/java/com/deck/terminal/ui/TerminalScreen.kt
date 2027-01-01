@@ -179,6 +179,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
     var settings by remember { mutableStateOf(settingsRepo.load()) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showInspector by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
 
     val tabs by service.sessionTabs.collectAsState()
     val activeSession by service.activeSession.collectAsState()
@@ -231,9 +232,9 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
         }
     }
 
-    LaunchedEffect(activeTab, showSettings, showInspector, terminalView) {
+    LaunchedEffect(activeTab, showSettings, showInspector, showHistory, terminalView) {
         val view = terminalView
-        if (activeTab == DeckTab.Terminal && !showSettings && !showInspector) {
+        if (activeTab == DeckTab.Terminal && !showSettings && !showInspector && !showHistory) {
             view?.visibility = View.VISIBLE
             view?.post { view.onScreenUpdated() }
         } else {
@@ -254,6 +255,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                     activeHandle = activeSession?.mHandle,
                     wakeLockHeld = wakeLockHeld,
                     onToggleWakeLock = { service.toggleWakeLock() },
+                    onOpenHistory = { showHistory = true },
                     onOpenInspector = { showInspector = true },
                     onOpenSettings = { showSettings = true },
                     onSelectSession = { handle -> service.selectSession(handle) },
@@ -286,7 +288,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                         .fillMaxWidth()
                         .background(DeckColors.Background)
                 )
-                    if (settings.smoothInput && activeTab == DeckTab.Terminal && !showSettings && !showInspector) {
+                    if (settings.smoothInput && activeTab == DeckTab.Terminal && !showSettings && !showInspector && !showHistory) {
                         TerminalSmoothOverlay(
                             terminalView = terminalView,
                             session = activeSession,
@@ -395,6 +397,17 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                 )
             }
 
+            if (showHistory) {
+                CommandHistoryScreen(
+                    session = activeSession,
+                    onSelectCommand = { cmd, autoExecute ->
+                        showHistory = false
+                        activeSession?.write(if (autoExecute) "$cmd\r" else cmd)
+                    },
+                    onBack = { showHistory = false }
+                )
+            }
+
             if (showInspector) {
                 OutputInspectorScreen(
                     session = activeSession,
@@ -411,7 +424,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
             }
         }
 
-        if (!isImeVisible && !showSettings && !showInspector) {
+        if (!isImeVisible && !showSettings && !showInspector && !showHistory) {
             DeckBottomBar(
                 activeTab = activeTab,
                 onSelectTab = { activeTab = it }

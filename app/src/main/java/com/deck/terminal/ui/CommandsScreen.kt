@@ -63,6 +63,7 @@ fun CommandsScreen(
     var showEditorDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<CommandMacro?>(null) }
     var showPackages by remember { mutableStateOf(false) }
+    var showSysMonitor by remember { mutableStateOf(false) }
 
     val filteredCommands = remember(commands, selectedCategory) {
         if (selectedCategory == CommandCategories.ALL) {
@@ -75,6 +76,11 @@ fun CommandsScreen(
     fun persist(updated: List<CommandMacro>) {
         commands = updated
         repository.saveCommands(updated)
+    }
+
+    if (showSysMonitor) {
+        SystemMonitorScreen(onBack = { showSysMonitor = false })
+        return
     }
 
     if (showPackages) {
@@ -132,6 +138,27 @@ fun CommandsScreen(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(DeckColors.SurfaceElevated)
+                    .border(1.dp, DeckColors.BorderStrong, RoundedCornerShape(8.dp))
+                    .clickable { showSysMonitor = true }
+                    .padding(horizontal = 10.dp, vertical = 9.dp)
+            ) {
+                Text(
+                    text = "SYS",
+                    color = DeckColors.Foreground,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
 
             Box(
                 modifier = Modifier

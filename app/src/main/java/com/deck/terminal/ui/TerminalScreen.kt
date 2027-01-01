@@ -178,6 +178,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
     val settingsRepo = remember(context) { DeckSettingsRepository(context.applicationContext) }
     var settings by remember { mutableStateOf(settingsRepo.load()) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showInspector by rememberSaveable { mutableStateOf(false) }
 
     val tabs by service.sessionTabs.collectAsState()
     val activeSession by service.activeSession.collectAsState()
@@ -230,9 +231,9 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
         }
     }
 
-    LaunchedEffect(activeTab, showSettings, terminalView) {
+    LaunchedEffect(activeTab, showSettings, showInspector, terminalView) {
         val view = terminalView
-        if (activeTab == DeckTab.Terminal && !showSettings) {
+        if (activeTab == DeckTab.Terminal && !showSettings && !showInspector) {
             view?.visibility = View.VISIBLE
             view?.post { view.onScreenUpdated() }
         } else {
@@ -253,6 +254,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                     activeHandle = activeSession?.mHandle,
                     wakeLockHeld = wakeLockHeld,
                     onToggleWakeLock = { service.toggleWakeLock() },
+                    onOpenInspector = { showInspector = true },
                     onOpenSettings = { showSettings = true },
                     onSelectSession = { handle -> service.selectSession(handle) },
                     onCreateSession = { service.createNewSession() },
@@ -284,7 +286,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                         .fillMaxWidth()
                         .background(DeckColors.Background)
                 )
-                    if (settings.smoothInput && activeTab == DeckTab.Terminal && !showSettings) {
+                    if (settings.smoothInput && activeTab == DeckTab.Terminal && !showSettings && !showInspector) {
                         TerminalSmoothOverlay(
                             terminalView = terminalView,
                             session = activeSession,
@@ -393,6 +395,13 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
                 )
             }
 
+            if (showInspector) {
+                OutputInspectorScreen(
+                    session = activeSession,
+                    onBack = { showInspector = false }
+                )
+            }
+
             if (showSettings) {
                 SettingsScreen(
                     settings = settings,
@@ -402,7 +411,7 @@ private fun ActiveTerminalWorkspace(service: TerminalSessionService) {
             }
         }
 
-        if (!isImeVisible && !showSettings) {
+        if (!isImeVisible && !showSettings && !showInspector) {
             DeckBottomBar(
                 activeTab = activeTab,
                 onSelectTab = { activeTab = it }

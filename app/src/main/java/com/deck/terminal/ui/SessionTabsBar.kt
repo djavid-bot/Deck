@@ -40,6 +40,7 @@ fun SessionTabsBar(
     activeHandle: String?,
     wakeLockHeld: Boolean = false,
     onToggleWakeLock: () -> Unit = {},
+    onOpenInspector: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onSelectSession: (String) -> Unit,
     onCreateSession: () -> Unit,
@@ -80,16 +81,39 @@ fun SessionTabsBar(
 
             Spacer(modifier = Modifier.width(6.dp))
 
-            val wakeShape = RoundedCornerShape(6.dp)
+            val chipShape = RoundedCornerShape(6.dp)
             Box(
                 modifier = Modifier
                     .height(32.dp)
-                    .clip(wakeShape)
+                    .clip(chipShape)
+                    .background(DeckColors.SurfaceElevated)
+                    .border(1.dp, DeckColors.Border, chipShape)
+                    .clickable(onClick = onOpenInspector)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "LOG",
+                    color = DeckColors.Foreground,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            Box(
+                modifier = Modifier
+                    .height(32.dp)
+                    .clip(chipShape)
                     .background(if (wakeLockHeld) DeckColors.Accent else DeckColors.SurfaceElevated)
                     .border(
                         width = 1.dp,
                         color = if (wakeLockHeld) DeckColors.Accent else DeckColors.Border,
-                        shape = wakeShape
+                        shape = chipShape
                     )
                     .clickable(onClick = onToggleWakeLock)
                     .padding(horizontal = 8.dp),
@@ -111,9 +135,9 @@ fun SessionTabsBar(
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(chipShape)
                     .background(DeckColors.SurfaceElevated)
-                    .border(1.dp, DeckColors.Border, RoundedCornerShape(6.dp))
+                    .border(1.dp, DeckColors.Border, chipShape)
                     .clickable(onClick = onOpenSettings),
                 contentAlignment = Alignment.Center
             ) {
@@ -130,9 +154,9 @@ fun SessionTabsBar(
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(chipShape)
                     .background(DeckColors.SurfaceElevated)
-                    .border(1.dp, DeckColors.Border, RoundedCornerShape(6.dp))
+                    .border(1.dp, DeckColors.Border, chipShape)
                     .clickable(onClick = onCreateSession),
                 contentAlignment = Alignment.Center
             ) {

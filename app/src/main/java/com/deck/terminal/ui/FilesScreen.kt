@@ -49,6 +49,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.deck.terminal.data.FileEntry
+import com.deck.terminal.data.ClipboardOp
+import com.deck.terminal.data.FileClipboardItem
+import com.deck.terminal.data.buildTerminalExtractCommand
+import com.deck.terminal.data.compressToZip
+import com.deck.terminal.data.copyOrMoveEntry
+import com.deck.terminal.data.extractZipFile
+import com.deck.terminal.data.isArchiveFile
+import com.deck.terminal.data.isZipLikeFile
 import com.deck.terminal.data.GitRepoSummary
 import com.deck.terminal.data.WifiShareManager
 import com.deck.terminal.data.findGitRoot
@@ -119,6 +127,8 @@ fun FilesScreen(
     var gitRepoRoot by remember { mutableStateOf<File?>(null) }
     var gitSummary by remember { mutableStateOf<GitRepoSummary?>(null) }
     val wifiState by WifiShareManager.state.collectAsState()
+    var clipboardItem by remember { mutableStateOf<FileClipboardItem?>(null) }
+    var fileOpBusy by remember { mutableStateOf(false) }
 
     val hasUnsavedChanges = editingFile != null && editorText != originalText
     val canGoUp = remember(currentDir, filesRoot, sdCardDir) {
@@ -480,6 +490,33 @@ fun FilesScreen(
                         .background(DeckColors.Border)
                 )
 
+                    clipboardItem?.let { clip ->
+                        FileClipboardBanner(
+                            item = clip,
+                            busy = fileOpBusy,
+                            onPaste = {
+                                if (fileOpBusy) return@FileClipboardBanner
+                                fileOpBusy = true
+                                statusBanner = if (clip.op == ClipboardOp.COPY) "Копирование..." else "Перемещение..."
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) {
+                                        copyOrMoveEntry(clip.source, currentDir, clip.op)
+                                    }
+                                    fileOpBusy = false
+                                    res.onSuccess { dest ->
+                                        val label = if (clip.op == ClipboardOp.COPY) "Скопировано" else "Перемещено"
+                                        statusBanner = "$label: ${dest.name}"
+                                        if (clip.op == ClipboardOp.MOVE) clipboardItem = null
+                                        refreshTick++
+                                    }.onFailure { err ->
+                                        statusBanner = err.message ?: "Ошибка операции"
+                                    }
+                                }
+                            },
+                            onCancel = { clipboardItem = null }
+                        )
+                    }
+
                     if (wifiState.isRunning || wifiState.error != null) {
                         WifiShareBanner(
                             state = wifiState,
@@ -605,6 +642,52 @@ fun FilesScreen(
                                         {
                                             shareFile(context, entry.file).onFailure { err ->
                                                 statusBanner = err.message ?: "Не удалось поделиться файлом"
+                                            }
+                                        }
+                                    } else null,
+                                    onCopy = {
+                                        clipboardItem = FileClipboardItem(entry.file, ClipboardOp.COPY)
+                                        statusBanner = "Копировать: ${entry.name}"
+                                    },
+                                    onMove = {
+                                        clipboardItem = FileClipboardItem(entry.file, ClipboardOp.MOVE)
+                                        statusBanner = "Переместить: ${entry.name}"
+                                    },
+                                    onZip = {
+                                        if (!fileOpBusy) {
+                                            fileOpBusy = true
+                                            statusBanner = "Упаковка ${entry.name} в .zip..."
+                                            scope.launch {
+                                                val res = withContext(Dispatchers.IO) { compressToZip(entry.file, currentDir) }
+                                                fileOpBusy = false
+                                                res.onSuccess { zip ->
+                                                    statusBanner = "Создан архив: ${zip.name}"
+                                                    refreshTick++
+                                                }.onFailure { err ->
+                                                    statusBanner = err.message ?: "Ошибка создания архива"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onExtract = if (!entry.isDirectory && isArchiveFile(entry.file)) {
+                                        {
+                                            if (isZipLikeFile(entry.file)) {
+                                                if (!fileOpBusy) {
+                                                    fileOpBusy = true
+                                                    statusBanner = "Распаковка ${entry.name}..."
+                                                    scope.launch {
+                                                        val res = withContext(Dispatchers.IO) { extractZipFile(entry.file, currentDir) }
+                                                        fileOpBusy = false
+                                                        res.onSuccess { outDir ->
+                                                            statusBanner = "Распаковано в: ${outDir.name}"
+                                                            refreshTick++
+                                                        }.onFailure { err ->
+                                                            statusBanner = err.message ?: "Ошибка распаковки"
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                onOpenInTerminal(buildTerminalExtractCommand(entry.file, filesRoot))
                                             }
                                         }
                                     } else null,

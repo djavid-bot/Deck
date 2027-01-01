@@ -62,6 +62,7 @@ fun CommandsScreen(
     var editingMacro by remember { mutableStateOf<CommandMacro?>(null) }
     var showEditorDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<CommandMacro?>(null) }
+    var showPackages by remember { mutableStateOf(false) }
 
     val filteredCommands = remember(commands, selectedCategory) {
         if (selectedCategory == CommandCategories.ALL) {
@@ -74,6 +75,23 @@ fun CommandsScreen(
     fun persist(updated: List<CommandMacro>) {
         commands = updated
         repository.saveCommands(updated)
+    }
+
+    if (showPackages) {
+        PackageManagerScreen(
+            onRunCommand = { cmd ->
+                showPackages = false
+                onExecuteCommand(
+                    CommandMacro(
+                        title = "PKG",
+                        command = cmd,
+                        autoExecute = true
+                    )
+                )
+            },
+            onBack = { showPackages = false }
+        )
+        return
     }
 
     Column(
@@ -114,6 +132,27 @@ fun CommandsScreen(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(DeckColors.SurfaceElevated)
+                    .border(1.dp, DeckColors.BorderStrong, RoundedCornerShape(8.dp))
+                    .clickable { showPackages = true }
+                    .padding(horizontal = 11.dp, vertical = 9.dp)
+            ) {
+                Text(
+                    text = "PKG",
+                    color = DeckColors.Foreground,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
 
             Box(
                 modifier = Modifier

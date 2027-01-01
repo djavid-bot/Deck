@@ -3,6 +3,7 @@ package com.deck.terminal.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.deck.terminal.data.ClipboardOp
+import com.deck.terminal.data.FileClipboardItem
 import com.deck.terminal.data.FileEntry
 import com.deck.terminal.data.formatFileSize
 import com.deck.terminal.data.formatShortDate
@@ -60,12 +64,133 @@ internal fun ParentDirRow(onClick: () -> Unit) {
 }
 
 @Composable
+internal fun FileClipboardBanner(
+    item: FileClipboardItem,
+    busy: Boolean,
+    onPaste: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val badge = if (item.op == ClipboardOp.COPY) "COPY" else "MOVE"
+    val hint = if (item.op == ClipboardOp.COPY) {
+        "Перейди в нужную папку и нажми «Вставить»"
+    } else {
+        "Будет перемещено в открытую папку"
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(shape)
+            .background(DeckColors.SurfaceElevated)
+            .border(1.dp, DeckColors.BorderStrong, shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(DeckColors.Accent)
+                    .padding(horizontal = 6.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = badge,
+                    color = DeckColors.OnAccent,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 10.dp)
+            ) {
+                Text(
+                    text = item.source.name,
+                    color = DeckColors.Foreground,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = hint,
+                    color = DeckColors.Muted,
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (busy) DeckColors.SurfacePressed else DeckColors.Accent)
+                    .clickable(enabled = !busy, onClick = onPaste)
+                    .padding(vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (busy) "Выполняется..." else "Вставить сюда",
+                    color = if (busy) DeckColors.Muted else DeckColors.OnAccent,
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    maxLines = 1
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(DeckColors.Background)
+                    .border(1.dp, DeckColors.BorderStrong, RoundedCornerShape(7.dp))
+                    .clickable(enabled = !busy, onClick = onCancel)
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Отмена",
+                    color = DeckColors.Foreground,
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun FileEntryRow(
     entry: FileEntry,
     onClick: () -> Unit,
     onRun: (() -> Unit)? = null,
     onToggleExecutable: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    onCopy: (() -> Unit)? = null,
+    onMove: (() -> Unit)? = null,
+    onZip: (() -> Unit)? = null,
+    onExtract: (() -> Unit)? = null,
     onRename: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -108,11 +233,7 @@ internal fun FileEntryRow(
                     .width(42.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(
-                        when {
-                            entry.isDirectory -> DeckColors.SurfacePressed
-                            entry.isExecutable -> DeckColors.SurfacePressed
-                            else -> DeckColors.SurfaceElevated
-                        }
+                        if (entry.isDirectory || entry.isExecutable) DeckColors.SurfacePressed else DeckColors.SurfaceElevated
                     )
                     .border(
                         width = 1.dp,
@@ -157,24 +278,6 @@ internal fun FileEntryRow(
                 )
             }
 
-            if (entry.isDirectory) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onRename)
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "Имя",
-                        color = DeckColors.Muted,
-                        fontFamily = FontFamily.SansSerif,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
@@ -191,41 +294,40 @@ internal fun FileEntryRow(
             }
         }
 
-        if (!entry.isDirectory) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (onRun != null) {
-                    FileActionChip(
-                        label = "▶ Запуск",
-                        highlighted = true,
-                        onClick = onRun
-                    )
-                }
-                if (onToggleExecutable != null) {
-                    FileActionChip(
-                        label = "+x",
-                        highlighted = entry.isExecutable,
-                        monospace = true,
-                        onClick = onToggleExecutable
-                    )
-                }
-                if (onShare != null) {
-                    FileActionChip(
-                        label = "Поделиться",
-                        highlighted = false,
-                        onClick = onShare
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onRun != null) {
+                FileActionChip(label = "▶ Запуск", highlighted = true, onClick = onRun)
+            }
+            if (onExtract != null) {
+                FileActionChip(label = "Распак.", highlighted = true, onClick = onExtract)
+            }
+            if (onCopy != null) {
+                FileActionChip(label = "Копир.", highlighted = false, onClick = onCopy)
+            }
+            if (onMove != null) {
+                FileActionChip(label = "Перем.", highlighted = false, onClick = onMove)
+            }
+            if (onZip != null) {
+                FileActionChip(label = "В .zip", highlighted = false, onClick = onZip)
+            }
+            if (onToggleExecutable != null) {
                 FileActionChip(
-                    label = "Имя",
-                    highlighted = false,
-                    onClick = onRename
+                    label = "+x",
+                    highlighted = entry.isExecutable,
+                    monospace = true,
+                    onClick = onToggleExecutable
                 )
             }
+            if (onShare != null) {
+                FileActionChip(label = "Поделиться", highlighted = false, onClick = onShare)
+            }
+            FileActionChip(label = "Имя", highlighted = false, onClick = onRename)
         }
     }
 }

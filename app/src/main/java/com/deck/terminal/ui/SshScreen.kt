@@ -75,6 +75,7 @@ fun SshScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<SshProfile?>(null) }
     var deleteTarget by remember { mutableStateOf<SshProfile?>(null) }
+    var sftpTarget by remember { mutableStateOf<SshProfile?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -108,6 +109,15 @@ fun SshScreen(
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("SSH Public Key", content))
         statusBanner = "Скопирован ${file.name}"
+    }
+
+    sftpTarget?.let { target ->
+        SftpBrowserScreen(
+            profile = target,
+            homeDir = homeDir,
+            onBack = { sftpTarget = null }
+        )
+        return
     }
 
     Box(
@@ -272,6 +282,7 @@ fun SshScreen(
                                     onConnect(buildSshCommand(profile))
                                 }
                             },
+                            onOpenFiles = { sftpTarget = profile },
                             onEdit = { editTarget = profile },
                             onDelete = { deleteTarget = profile }
                         )
@@ -431,6 +442,7 @@ private fun SshKeyCard(
 private fun SshProfileCard(
     profile: SshProfile,
     onConnect: () -> Unit,
+    onOpenFiles: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -478,6 +490,27 @@ private fun SshProfileCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(DeckColors.SurfaceElevated)
+                    .border(1.dp, DeckColors.BorderStrong, RoundedCornerShape(7.dp))
+                    .clickable(onClick = onOpenFiles)
+                    .padding(horizontal = 9.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = "Файлы",
+                    color = DeckColors.Foreground,
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
 
             Box(
                 modifier = Modifier

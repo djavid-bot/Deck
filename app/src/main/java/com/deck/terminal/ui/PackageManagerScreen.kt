@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.deck.terminal.data.tr
 import com.deck.terminal.ui.theme.DeckColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,33 +49,38 @@ import java.io.File
 private data class DeckPackageItem(
     val pkgName: String,
     val title: String,
-    val description: String,
+    val descRu: String,
+    val descEn: String,
     val binNames: List<String>
-)
+) {
+    fun description(): String = tr(descRu, descEn)
+}
 
-private enum class PkgFilter(val label: String) {
-    All("Все"),
-    Installed("Установлены"),
-    Available("Доступны")
+private enum class PkgFilter(val labelRu: String, val labelEn: String) {
+    All("Все", "All"),
+    Installed("Установлены", "Installed"),
+    Available("Доступны", "Available");
+
+    fun displayLabel(): String = tr(labelRu, labelEn)
 }
 
 private val CURATED_PACKAGES = listOf(
-    DeckPackageItem("git", "Git", "Система контроля версий для репозиториев и Git-панели", listOf("git")),
-    DeckPackageItem("python", "Python 3", "Интерпретатор Python и менеджер пакетов pip", listOf("python3", "python")),
-    DeckPackageItem("nodejs", "Node.js", "Среда выполнения JavaScript и npm", listOf("node")),
-    DeckPackageItem("openssh", "OpenSSH", "SSH-клиент, scp и генератор ключей ssh-keygen", listOf("ssh", "ssh-keygen")),
-    DeckPackageItem("nano", "Nano", "Простой консольный текстовый редактор", listOf("nano")),
-    DeckPackageItem("vim", "Vim", "Классический мощный консольный редактор", listOf("vim")),
-    DeckPackageItem("curl", "cURL", "HTTP-запросы, тестирование API и скачивание", listOf("curl")),
-    DeckPackageItem("wget", "Wget", "Загрузка файлов и зеркалирование по ссылкам", listOf("wget")),
-    DeckPackageItem("jq", "jq", "Удобный парсер и форматирование JSON в консоли", listOf("jq")),
-    DeckPackageItem("htop", "htop", "Интерактивный монитор процессов, CPU и памяти", listOf("htop")),
-    DeckPackageItem("tmux", "tmux", "Мультиплексор терминала и фоновые сессии", listOf("tmux")),
-    DeckPackageItem("clang", "Clang", "Компилятор C / C++ для локальной сборки", listOf("clang")),
-    DeckPackageItem("ffmpeg", "FFmpeg", "Конвертация, обрезка и обработка видео и аудио", listOf("ffmpeg")),
-    DeckPackageItem("tree", "tree", "Наглядное дерево файлов и папок в терминале", listOf("tree")),
-    DeckPackageItem("zip", "zip / unzip", "Консольные утилиты для работы с ZIP-архивами", listOf("zip")),
-    DeckPackageItem("ripgrep", "ripgrep (rg)", "Сверхбыстрый поиск по коду и файлам", listOf("rg"))
+    DeckPackageItem("git", "Git", "Система контроля версий для репозиториев и Git-панели", "Version control system for repositories and Git panel", listOf("git")),
+    DeckPackageItem("python", "Python 3", "Интерпретатор Python и менеджер пакетов pip", "Python interpreter and pip package manager", listOf("python3", "python")),
+    DeckPackageItem("nodejs", "Node.js", "Среда выполнения JavaScript и npm", "JavaScript runtime and npm", listOf("node")),
+    DeckPackageItem("openssh", "OpenSSH", "SSH-клиент, scp и генератор ключей ssh-keygen", "SSH client, scp and ssh-keygen", listOf("ssh", "ssh-keygen")),
+    DeckPackageItem("nano", "Nano", "Простой консольный текстовый редактор", "Simple terminal text editor", listOf("nano")),
+    DeckPackageItem("vim", "Vim", "Классический мощный консольный редактор", "Classic modal terminal text editor", listOf("vim")),
+    DeckPackageItem("curl", "cURL", "HTTP-запросы, тестирование API и скачивание", "HTTP requests, API testing and downloads", listOf("curl")),
+    DeckPackageItem("wget", "Wget", "Загрузка файлов и зеркалирование по ссылкам", "File downloads and web mirroring", listOf("wget")),
+    DeckPackageItem("jq", "jq", "Удобный парсер и форматирование JSON в консоли", "CLI JSON parser and formatter", listOf("jq")),
+    DeckPackageItem("htop", "htop", "Интерактивный монитор процессов, CPU и памяти", "Interactive process, CPU and memory viewer", listOf("htop")),
+    DeckPackageItem("tmux", "tmux", "Мультиплексор терминала и фоновые сессии", "Terminal multiplexer and persistent sessions", listOf("tmux")),
+    DeckPackageItem("clang", "Clang", "Компилятор C / C++ для локальной сборки", "C / C++ compiler for local builds", listOf("clang")),
+    DeckPackageItem("ffmpeg", "FFmpeg", "Конвертация, обрезка и обработка видео и аудио", "Video and audio conversion and processing", listOf("ffmpeg")),
+    DeckPackageItem("tree", "tree", "Наглядное дерево файлов и папок в терминале", "Visual directory tree in terminal", listOf("tree")),
+    DeckPackageItem("zip", "zip / unzip", "Консольные утилиты для работы с ZIP-архивами", "CLI tools for ZIP archives", listOf("zip")),
+    DeckPackageItem("ripgrep", "ripgrep (rg)", "Сверхбыстрый поиск по коду и файлам", "Blazing-fast code and file search", listOf("rg"))
 )
 
 private val InstalledBadgeBg = Color(0xFF0E2918)
@@ -97,9 +103,7 @@ internal fun PackageManagerScreen(
     var installedSet by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(filesDir, refreshTick) {
-        installedSet = withContext(Dispatchers.IO) {
-            detectInstalledPackages(filesDir)
-        }
+        installedSet = withContext(Dispatchers.IO) { detectInstalledPackages(filesDir) }
     }
 
     val installedCount = remember(installedSet) {
@@ -118,34 +122,25 @@ internal fun PackageManagerScreen(
             val matchesQuery = q.isEmpty() ||
                 pkg.pkgName.contains(q, ignoreCase = true) ||
                 pkg.title.contains(q, ignoreCase = true) ||
-                pkg.description.contains(q, ignoreCase = true)
+                pkg.descRu.contains(q, ignoreCase = true) ||
+                pkg.descEn.contains(q, ignoreCase = true)
             matchesFilter && matchesQuery
         }
     }
 
     val customPkgToken = remember(query) {
         val trimmed = query.trim()
-        if (trimmed.isNotEmpty() && Regex("""^[a-zA-Z0-9][a-zA-Z0-9.+\-]{0,48}$""").matches(trimmed)) {
-            trimmed
-        } else {
-            null
-        }
+        if (trimmed.isNotEmpty() && Regex("""^[a-zA-Z0-9][a-zA-Z0-9.+\-]{0,48}$""").matches(trimmed)) trimmed else null
     }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(DeckColors.Background)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {}
-            )
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -156,32 +151,13 @@ internal fun PackageManagerScreen(
                     .clickable(onClick = onBack)
                     .padding(horizontal = 10.dp, vertical = 7.dp)
             ) {
-                Text(
-                    text = "←",
-                    color = DeckColors.Foreground,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                Text(text = "←", color = DeckColors.Foreground, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, softWrap = false)
             }
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 10.dp)
-            ) {
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Text(text = tr("Пакеты (PKG)", "Packages (PKG)"), color = DeckColors.Foreground, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
                 Text(
-                    text = "Пакеты (PKG)",
-                    color = DeckColors.Foreground,
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    maxLines = 1
-                )
-                Text(
-                    text = "Установлено: $installedCount из ${CURATED_PACKAGES.size}",
+                    text = tr("Установлено: $installedCount из ${CURATED_PACKAGES.size}", "Installed: $installedCount of${CURATED_PACKAGES.size}"),
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
@@ -197,14 +173,7 @@ internal fun PackageManagerScreen(
                     .clickable { refreshTick++ }
                     .padding(horizontal = 9.dp, vertical = 7.dp)
             ) {
-                Text(
-                    text = "↻",
-                    color = DeckColors.Foreground,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    maxLines = 1
-                )
+                Text(text = "↻", color = DeckColors.Foreground, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
             }
 
             Spacer(modifier = Modifier.width(6.dp))
@@ -216,22 +185,12 @@ internal fun PackageManagerScreen(
                     .clickable { onRunCommand("apt update && apt upgrade -y") }
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
-                Text(
-                    text = "Upgrade",
-                    color = DeckColors.OnAccent,
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                Text(text = "Upgrade", color = DeckColors.OnAccent, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
         }
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PkgFilter.entries.forEach { tab ->
@@ -248,7 +207,7 @@ internal fun PackageManagerScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = tab.label,
+                        text = tab.displayLabel(),
                         color = if (selected) DeckColors.OnAccent else DeckColors.Muted,
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
@@ -261,9 +220,7 @@ internal fun PackageManagerScreen(
         }
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -280,16 +237,12 @@ internal fun PackageManagerScreen(
                     onValueChange = { query = it },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = TextStyle(
-                        color = DeckColors.Foreground,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp
-                    ),
+                    textStyle = TextStyle(color = DeckColors.Foreground, fontFamily = FontFamily.Monospace, fontSize = 12.sp),
                     cursorBrush = SolidColor(DeckColors.Accent),
                     decorationBox = { inner ->
                         if (query.isEmpty()) {
                             Text(
-                                text = "Поиск или имя любого пакета apt...",
+                                text = tr("Поиск или имя любого пакета apt...", "Search or enter any apt package name..."),
                                 color = DeckColors.Muted,
                                 fontFamily = FontFamily.SansSerif,
                                 fontSize = 12.sp,
@@ -301,23 +254,13 @@ internal fun PackageManagerScreen(
                     }
                 )
             }
-
-            if (query.isNotEmpty()) {
-                ToolbarIconButton(text = "×", enabled = true, onClick = { query = "" })
-            }
+            if (query.isNotEmpty()) ToolbarIconButton(text = "×", enabled = true, onClick = { query = "" })
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(DeckColors.Border)
-        )
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(DeckColors.Border))
 
         LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -336,42 +279,18 @@ internal fun PackageManagerScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Установить пакет: $customPkgToken",
-                                    color = DeckColors.Foreground,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "apt update && apt install -y $customPkgToken",
-                                    color = DeckColors.Muted,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Text(text = tr("Установить пакет: $customPkgToken", "Install package: $customPkgToken"), color = DeckColors.Foreground, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(text = "apt update && apt install -y $customPkgToken", color = DeckColors.Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(7.dp))
                                     .background(DeckColors.Accent)
-                                    .clickable {
-                                        onRunCommand("apt update && apt install -y $customPkgToken")
-                                    }
+                                    .clickable { onRunCommand("apt update && apt install -y $customPkgToken") }
                                     .padding(horizontal = 11.dp, vertical = 7.dp)
                             ) {
-                                Text(
-                                    text = "Установить",
-                                    color = DeckColors.OnAccent,
-                                    fontFamily = FontFamily.SansSerif,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    maxLines = 1
-                                )
+                                Text(text = tr("Установить", "Install"), color = DeckColors.OnAccent, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -392,123 +311,43 @@ internal fun PackageManagerScreen(
 }
 
 @Composable
-private fun PackageRowCard(
-    item: DeckPackageItem,
-    installed: Boolean,
-    onInstall: () -> Unit,
-    onRemove: () -> Unit
-) {
+private fun PackageRowCard(item: DeckPackageItem, installed: Boolean, onInstall: () -> Unit, onRemove: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(DeckColors.Surface)
-            .border(1.dp, DeckColors.Border, shape)
-            .padding(12.dp),
+        modifier = Modifier.fillMaxWidth().clip(shape).background(DeckColors.Surface).border(1.dp, DeckColors.Border, shape).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = item.title,
-                    color = DeckColors.Foreground,
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    maxLines = 1
-                )
-                Text(
-                    text = item.pkgName,
-                    color = DeckColors.Muted,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    maxLines = 1
-                )
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(text = item.title, color = DeckColors.Foreground, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+                Text(text = item.pkgName, color = DeckColors.Muted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
                 if (installed) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(InstalledBadgeBg)
-                            .padding(horizontal = 5.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "OK",
-                            color = InstalledBadgeFg,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
-                            maxLines = 1
-                        )
+                    Box(modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(InstalledBadgeBg).padding(horizontal = 5.dp, vertical = 2.dp)) {
+                        Text(text = "OK", color = InstalledBadgeFg, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1)
                     }
                 }
             }
-
-            Text(
-                text = item.description,
-                color = DeckColors.Muted,
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 12.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            Text(text = item.description(), color = DeckColors.Muted, fontFamily = FontFamily.SansSerif, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
 
         val btnShape = RoundedCornerShape(7.dp)
         if (installed) {
             Box(
-                modifier = Modifier
-                    .clip(btnShape)
-                    .background(DeckColors.SurfaceElevated)
-                    .border(1.dp, DeckColors.BorderStrong, btnShape)
-                    .clickable(onClick = onRemove)
-                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                modifier = Modifier.clip(btnShape).background(DeckColors.SurfaceElevated).border(1.dp, DeckColors.BorderStrong, btnShape).clickable(onClick = onRemove).padding(horizontal = 10.dp, vertical = 7.dp)
             ) {
-                Text(
-                    text = "Удалить",
-                    color = DeckColors.Muted,
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                Text(text = tr("Удалить", "Remove"), color = DeckColors.Muted, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
         } else {
             Box(
-                modifier = Modifier
-                    .clip(btnShape)
-                    .background(DeckColors.Accent)
-                    .clickable(onClick = onInstall)
-                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                modifier = Modifier.clip(btnShape).background(DeckColors.Accent).clickable(onClick = onInstall).padding(horizontal = 10.dp, vertical = 7.dp)
             ) {
-                Text(
-                    text = "Установить",
-                    color = DeckColors.OnAccent,
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                Text(text = tr("Установить", "Install"), color = DeckColors.OnAccent, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
         }
     }
 }
 
-private fun isPackageInstalled(
-    item: DeckPackageItem,
-    filesDir: File,
-    dpkgInstalled: Set<String>
-): Boolean {
+private fun isPackageInstalled(item: DeckPackageItem, filesDir: File, dpkgInstalled: Set<String>): Boolean {
     if (item.pkgName in dpkgInstalled) return true
     val binDir = File(filesDir, "usr/bin")
     return item.binNames.any { name ->
@@ -521,23 +360,16 @@ private fun detectInstalledPackages(filesDir: File): Set<String> {
     val result = HashSet<String>()
     val statusFile = File(filesDir, "usr/var/lib/dpkg/status")
     if (!statusFile.isFile || !statusFile.canRead()) return result
-
     var currentPkg: String? = null
     runCatching {
         statusFile.forEachLine(Charsets.UTF_8) { line ->
             when {
-                line.startsWith("Package: ") -> {
-                    currentPkg = line.removePrefix("Package: ").trim()
-                }
+                line.startsWith("Package: ") -> currentPkg = line.removePrefix("Package: ").trim()
                 line.startsWith("Status: ") -> {
                     val pkg = currentPkg
-                    if (pkg != null && line.contains("install ok installed")) {
-                        result.add(pkg)
-                    }
+                    if (pkg != null && line.contains("install ok installed")) result.add(pkg)
                 }
-                line.isEmpty() -> {
-                    currentPkg = null
-                }
+                line.isEmpty() -> currentPkg = null
             }
         }
     }

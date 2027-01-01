@@ -69,7 +69,7 @@ internal fun SshProfileDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (initial == null) "Новый SSH-сервер" else "Редактировать сервер",
+                text = if (initial == null) com.deck.terminal.data.tr("Новый SSH-сервер", "New SSH server") else com.deck.terminal.data.tr("Редактировать сервер", "Edit server"),
                 color = DeckColors.Foreground,
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.SemiBold,
@@ -77,16 +77,16 @@ internal fun SshProfileDialog(
             )
 
             SshDialogInput(
-                label = "Название",
+                label = com.deck.terminal.data.tr("Название", "Name"),
                 value = name,
-                placeholder = "Например: Мой VPS (необязательно)",
+                placeholder = com.deck.terminal.data.tr("Например: Мой VPS (необязательно)", "e.g. My VPS (optional)"),
                 onValueChange = { name = it }
             )
 
             SshDialogInput(
-                label = "Хост или IP *",
+                label = com.deck.terminal.data.tr("Хост или IP *", "Host or IP *"),
                 value = host,
-                placeholder = "192.168.1.10 или server.com",
+                placeholder = com.deck.terminal.data.tr("192.168.1.10 или server.com", "192.168.1.10 or server.com"),
                 onValueChange = { host = it }
             )
 
@@ -96,7 +96,7 @@ internal fun SshProfileDialog(
             ) {
                 Box(modifier = Modifier.weight(1f)) {
                     SshDialogInput(
-                        label = "Пользователь",
+                        label = com.deck.terminal.data.tr("Пользователь", "Username"),
                         value = user,
                         placeholder = "root",
                         onValueChange = { user = it }
@@ -104,7 +104,7 @@ internal fun SshProfileDialog(
                 }
                 Box(modifier = Modifier.width(88.dp)) {
                     SshDialogInput(
-                        label = "Порт",
+                        label = com.deck.terminal.data.tr("Порт", "Port"),
                         value = portText,
                         placeholder = "22",
                         keyboardType = KeyboardType.Number,
@@ -117,7 +117,7 @@ internal fun SshProfileDialog(
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SshDialogInput(
-                    label = "SSH-ключ (необязательно)",
+                    label = com.deck.terminal.data.tr("SSH-ключ (необязательно)", "SSH key (optional)"),
                     value = keyPath,
                     placeholder = "~/.ssh/id_ed25519",
                     onValueChange = { keyPath = it }
@@ -159,7 +159,7 @@ internal fun SshProfileDialog(
             }
 
             SshDialogInput(
-                label = "Доп. аргументы (необязательно)",
+                label = com.deck.terminal.data.tr("Доп. аргументы (необязательно)", "Extra args (optional)"),
                 value = extraArgs,
                 placeholder = "-L 8080:localhost:80",
                 onValueChange = { extraArgs = it }
@@ -172,14 +172,14 @@ internal fun SshProfileDialog(
                 horizontalArrangement = Arrangement.End
             ) {
                 SshDialogButton(
-                    label = "Отмена",
+                    label = com.deck.terminal.data.tr("Отмена", "Cancel"),
                     primary = false,
                     enabled = true,
                     onClick = onDismiss
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 SshDialogButton(
-                    label = "Сохранить",
+                    label = com.deck.terminal.data.tr("Сохранить", "Save"),
                     primary = true,
                     enabled = canSave,
                     onClick = {
@@ -220,14 +220,14 @@ internal fun DeleteSshProfileDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Удалить сервер?",
+                text = com.deck.terminal.data.tr("Удалить сервер?", "Delete server?"),
                 color = DeckColors.Foreground,
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp
             )
             Text(
-                text = "${profile.name} (${profile.host}) будет удалён из списка сохранённых подключений.",
+                text = com.deck.terminal.data.tr("${profile.name} (${profile.host}) будет удалён из списка сохранённых подключений.", "${profile.name} (${profile.host}) will be removed from saved connections."),
                 color = DeckColors.Muted,
                 fontFamily = FontFamily.SansSerif,
                 fontSize = 13.sp
@@ -237,14 +237,14 @@ internal fun DeleteSshProfileDialog(
                 horizontalArrangement = Arrangement.End
             ) {
                 SshDialogButton(
-                    label = "Отмена",
+                    label = com.deck.terminal.data.tr("Отмена", "Cancel"),
                     primary = false,
                     enabled = true,
                     onClick = onDismiss
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 SshDialogButton(
-                    label = "Удалить",
+                    label = com.deck.terminal.data.tr("Удалить", "Delete"),
                     primary = true,
                     enabled = true,
                     danger = true,

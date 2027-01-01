@@ -208,8 +208,8 @@ internal fun FileEditorView(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = statusText ?: "$lineCount строк · $displayPath",
-                    color = if (statusText?.startsWith("Ошибка") == true) DeckColors.Error else DeckColors.Muted,
+                    text = statusText ?: com.deck.terminal.data.tr("$lineCount строк · $displayPath", "$lineCount lines · $displayPath"),
+                    color = if ((statusText?.startsWith("Ошибка") == true || statusText?.startsWith("Error") == true)) DeckColors.Error else DeckColors.Muted,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -230,7 +230,7 @@ internal fun FileEditorView(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = "Сохранить",
+                    text = com.deck.terminal.data.tr("Сохранить", "Save"),
                     color = if (hasUnsavedChanges) DeckColors.OnAccent else DeckColors.Muted,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -280,7 +280,7 @@ internal fun FileEditorView(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = if (wordWrap) "Перенос" else "Без пер.",
+                    text = if (wordWrap) com.deck.terminal.data.tr("Перенос", "Wrap") else com.deck.terminal.data.tr("Без пер.", "No wrap"),
                     color = if (wordWrap) DeckColors.OnAccent else DeckColors.Muted,
                     fontFamily = FontFamily.SansSerif,
                     fontSize = 11.sp,
@@ -298,7 +298,7 @@ internal fun FileEditorView(
             ToolbarIconButton(text = "↶", enabled = undoStack.isNotEmpty(), onClick = ::undo)
             ToolbarIconButton(text = "↷", enabled = redoStack.isNotEmpty(), onClick = ::redo)
             ToolbarIconButton(
-                text = "Поиск",
+                text = com.deck.terminal.data.tr("Поиск", "Find"),
                 enabled = true,
                 active = searchOpen,
                 onClick = { searchOpen = !searchOpen }
@@ -338,7 +338,7 @@ internal fun FileEditorView(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Чтение файла...",
+                    text = com.deck.terminal.data.tr("Чтение файла...", "Reading file..."),
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 13.sp
@@ -414,7 +414,7 @@ internal fun FileEditorView(
                             decorationBox = { innerTextField ->
                                 if (fieldValue.text.isEmpty()) {
                                     Text(
-                                        text = "Пустой файл. Начни вводить код или текст...",
+                                        text = com.deck.terminal.data.tr("Пустой файл. Начни вводить код или текст...", "Empty file. Start typing code or text..."),
                                         color = DeckColors.Muted,
                                         style = codeTextStyle.copy(color = DeckColors.Muted)
                                     )

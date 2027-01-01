@@ -103,12 +103,12 @@ fun SshScreen(
     fun copyPublicKey(file: File) {
         val content = runCatching { file.readText(Charsets.UTF_8).trim() }.getOrNull()
         if (content.isNullOrEmpty()) {
-            statusBanner = "Не удалось прочитать ${file.name}"
+            statusBanner = com.deck.terminal.data.tr("Не удалось прочитать ${file.name}", "Failed to read ${file.name}")
             return
         }
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("SSH Public Key", content))
-        statusBanner = "Скопирован ${file.name}"
+        statusBanner = com.deck.terminal.data.tr("Скопирован ${file.name}", "Copied ${file.name}")
     }
 
     sftpTarget?.let { target ->
@@ -151,7 +151,7 @@ fun SshScreen(
                         maxLines = 1
                     )
                     Text(
-                        text = if (profiles.isEmpty()) "Менеджер серверов" else "Серверов: ${profiles.size}",
+                        text = if (profiles.isEmpty()) com.deck.terminal.data.tr("Менеджер серверов", "Server manager") else com.deck.terminal.data.tr("Серверов: ${profiles.size}", "Servers: ${profiles.size}"),
                         color = DeckColors.Muted,
                         fontFamily = FontFamily.SansSerif,
                         fontSize = 12.sp,
@@ -167,7 +167,7 @@ fun SshScreen(
                         .padding(horizontal = 12.dp, vertical = 9.dp)
                 ) {
                     Text(
-                        text = "+ Добавить",
+                        text = com.deck.terminal.data.tr("+ Добавить", "+ Add"),
                         color = DeckColors.OnAccent,
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.SemiBold,
@@ -257,14 +257,14 @@ fun SshScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Нет сохранённых серверов",
+                                text = com.deck.terminal.data.tr("Нет сохранённых серверов", "No saved servers"),
                                 color = DeckColors.Foreground,
                                 fontFamily = FontFamily.SansSerif,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 14.sp
                             )
                             Text(
-                                text = "Нажми «+ Добавить», чтобы подключиться к VPS или ПК в один тап",
+                                text = com.deck.terminal.data.tr("Нажми «+ Добавить», чтобы подключиться к VPS или ПК в один тап", "Tap + Add to connect to a VPS or PC in one tap"),
                                 color = DeckColors.Muted,
                                 fontFamily = FontFamily.SansSerif,
                                 fontSize = 12.sp
@@ -277,7 +277,7 @@ fun SshScreen(
                             profile = profile,
                             onConnect = {
                                 if (!openSshInstalled) {
-                                    statusBanner = "Сначала установи OpenSSH кнопкой выше"
+                                    statusBanner = com.deck.terminal.data.tr("Сначала установи OpenSSH кнопкой выше", "Install OpenSSH first using the button above")
                                 } else {
                                     onConnect(buildSshCommand(profile))
                                 }
@@ -342,14 +342,14 @@ private fun OpenSshInstallCard(onInstall: () -> Unit) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "OpenSSH ещё не установлен",
+                text = com.deck.terminal.data.tr("OpenSSH ещё не установлен", "OpenSSH is not installed yet"),
                 color = DeckColors.Foreground,
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp
             )
             Text(
-                text = "Нужен один раз для подключения к серверам и создания ключей",
+                text = com.deck.terminal.data.tr("Нужен один раз для подключения к серверам и создания ключей", "Required once to connect to servers and generate keys"),
                 color = DeckColors.Muted,
                 fontFamily = FontFamily.SansSerif,
                 fontSize = 12.sp
@@ -363,7 +363,7 @@ private fun OpenSshInstallCard(onInstall: () -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 9.dp)
         ) {
             Text(
-                text = "Установить OpenSSH",
+                text = com.deck.terminal.data.tr("Установить OpenSSH", "Install OpenSSH"),
                 color = DeckColors.OnAccent,
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.SemiBold,
@@ -397,7 +397,7 @@ private fun SshKeyCard(
                 .padding(end = 10.dp)
         ) {
             Text(
-                text = if (pubKeyFile != null) "SSH-ключ готов" else "Нет SSH-ключа",
+                text = if (pubKeyFile != null) com.deck.terminal.data.tr("SSH-ключ готов", "SSH key ready") else com.deck.terminal.data.tr("Нет SSH-ключа", "No SSH key"),
                 color = DeckColors.Foreground,
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.Medium,
@@ -405,7 +405,7 @@ private fun SshKeyCard(
                 maxLines = 1
             )
             Text(
-                text = pubKeyFile?.let { "~/.ssh/${it.name}" } ?: "Создай ed25519 для входа без пароля",
+                text = pubKeyFile?.let { "~/.ssh/${it.name}" } ?: com.deck.terminal.data.tr("Создай ed25519 для входа без пароля", "Generate ed25519 key for passwordless login"),
                 color = DeckColors.Muted,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
@@ -426,7 +426,7 @@ private fun SshKeyCard(
                 .padding(horizontal = 10.dp, vertical = 7.dp)
         ) {
             Text(
-                text = if (pubKeyFile != null) "Копировать" else "Создать ключ",
+                text = if (pubKeyFile != null) com.deck.terminal.data.tr("Копировать", "Copy") else com.deck.terminal.data.tr("Создать ключ", "Generate key"),
                 color = DeckColors.Foreground,
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.Medium,
@@ -500,7 +500,7 @@ private fun SshProfileCard(
                     .padding(horizontal = 9.dp, vertical = 7.dp)
             ) {
                 Text(
-                    text = "Файлы",
+                    text = com.deck.terminal.data.tr("Файлы", "Files"),
                     color = DeckColors.Foreground,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Medium,
@@ -520,7 +520,7 @@ private fun SshProfileCard(
                     .padding(horizontal = 10.dp, vertical = 7.dp)
             ) {
                 Text(
-                    text = "Подкл.",
+                    text = com.deck.terminal.data.tr("Подкл.", "Connect"),
                     color = DeckColors.OnAccent,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -554,7 +554,7 @@ private fun SshProfileCard(
                     .padding(horizontal = 6.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = "Изм.",
+                    text = com.deck.terminal.data.tr("Изм.", "Edit"),
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.SansSerif,
                     fontSize = 12.sp,

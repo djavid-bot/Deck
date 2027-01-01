@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.deck.terminal.data.FileEntry
+import com.deck.terminal.data.tr
 import com.deck.terminal.ui.theme.DeckColors
 
 @Composable
@@ -86,23 +87,15 @@ internal fun CreateEntryDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Создать",
+                text = tr("Создать", "Create"),
                 color = DeckColors.Foreground,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickPathChip(
-                    label = "Файл",
-                    selected = !isFolder,
-                    onClick = { isFolder = false }
-                )
-                QuickPathChip(
-                    label = "Папка",
-                    selected = isFolder,
-                    onClick = { isFolder = true }
-                )
+                QuickPathChip(label = tr("Файл", "File"), selected = !isFolder, onClick = { isFolder = false })
+                QuickPathChip(label = tr("Папка", "Folder"), selected = isFolder, onClick = { isFolder = true })
             }
 
             OutlinedTextField(
@@ -112,7 +105,8 @@ internal fun CreateEntryDialog(
                 singleLine = true,
                 placeholder = {
                     Text(
-                        if (isFolder) "Имя папки (например, scripts)" else "Имя файла (например, main.py)",
+                        if (isFolder) tr("Имя папки (например, scripts)", "Folder name (e.g. scripts)")
+                        else tr("Имя файла (например, main.py)", "File name (e.g. main.py)"),
                         fontSize = 13.sp
                     )
                 },
@@ -131,12 +125,9 @@ internal fun CreateEntryDialog(
                 )
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) {
-                    Text("Отмена", color = DeckColors.Muted, fontSize = 13.sp)
+                    Text(tr("Отмена", "Cancel"), color = DeckColors.Muted, fontSize = 13.sp)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -150,7 +141,7 @@ internal fun CreateEntryDialog(
                         disabledContentColor = DeckColors.Muted
                     )
                 ) {
-                    Text("Создать", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Создать", "Create"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -178,7 +169,7 @@ internal fun RenameEntryDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Переименовать",
+                text = tr("Переименовать", "Rename"),
                 color = DeckColors.Foreground,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp
@@ -202,12 +193,9 @@ internal fun RenameEntryDialog(
                 )
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) {
-                    Text("Отмена", color = DeckColors.Muted, fontSize = 13.sp)
+                    Text(tr("Отмена", "Cancel"), color = DeckColors.Muted, fontSize = 13.sp)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -221,7 +209,7 @@ internal fun RenameEntryDialog(
                         disabledContentColor = DeckColors.Muted
                     )
                 ) {
-                    Text("Готово", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Готово", "Done"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -245,26 +233,29 @@ internal fun DeleteEntryDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (entry.isDirectory) "Удалить папку?" else "Удалить файл?",
+                text = if (entry.isDirectory) tr("Удалить папку?", "Delete folder?") else tr("Удалить файл?", "Delete file?"),
                 color = DeckColors.Foreground,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp
             )
             Text(
                 text = if (entry.isDirectory) {
-                    "«${entry.name}» и всё её содержимое будут удалены безвозвратно."
+                    tr(
+                        "«${entry.name}» и всё её содержимое будут удалены безвозвратно.",
+                        "\"${entry.name}\" and all of its contents will be permanently deleted."
+                    )
                 } else {
-                    "«${entry.name}» будет удалён безвозвратно."
+                    tr(
+                        "«${entry.name}» будет удалён безвозвратно.",
+                        "\"${entry.name}\" will be permanently deleted."
+                    )
                 },
                 color = DeckColors.Muted,
                 fontSize = 13.sp
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) {
-                    Text("Отмена", color = DeckColors.Muted, fontSize = 13.sp)
+                    Text(tr("Отмена", "Cancel"), color = DeckColors.Muted, fontSize = 13.sp)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -275,7 +266,7 @@ internal fun DeleteEntryDialog(
                         contentColor = DeckColors.OnAccent
                     )
                 ) {
-                    Text("Удалить", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Удалить", "Delete"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -299,22 +290,19 @@ internal fun UnsavedChangesDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Есть несохранённые правки",
+                text = tr("Есть несохранённые правки", "Unsaved changes"),
                 color = DeckColors.Foreground,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp
             )
             Text(
-                text = "Сохранить изменения перед выходом из редактора?",
+                text = tr("Сохранить изменения перед выходом из редактора?", "Save changes before leaving the editor?"),
                 color = DeckColors.Muted,
                 fontSize = 13.sp
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDiscard) {
-                    Text("Не сохранять", color = DeckColors.Error, fontSize = 13.sp)
+                    Text(tr("Не сохранять", "Discard"), color = DeckColors.Error, fontSize = 13.sp)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -325,7 +313,7 @@ internal fun UnsavedChangesDialog(
                         contentColor = DeckColors.OnAccent
                     )
                 ) {
-                    Text("Сохранить", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Сохранить", "Save"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

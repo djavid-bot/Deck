@@ -98,7 +98,7 @@ internal fun EditorSearchBar(
                 decorationBox = { inner ->
                     if (query.isEmpty()) {
                         Text(
-                            text = "Поиск по файлу...",
+                            text = com.deck.terminal.data.tr("Поиск по файлу...", "Search in file..."),
                             color = DeckColors.Muted,
                             fontFamily = FontFamily.SansSerif,
                             fontSize = 12.sp

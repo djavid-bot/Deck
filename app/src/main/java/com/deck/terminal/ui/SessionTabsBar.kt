@@ -108,7 +108,7 @@ fun SessionTabsBar(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Settings,
-                    contentDescription = "Настройки",
+                    contentDescription = com.deck.terminal.data.tr("Настройки", "Settings"),
                     tint = DeckColors.Foreground,
                     modifier = Modifier.size(16.dp)
                 )
@@ -127,7 +127,7 @@ fun SessionTabsBar(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
-                    contentDescription = "Новая сессия",
+                    contentDescription = com.deck.terminal.data.tr("Новая сессия", "New session"),
                     tint = DeckColors.Foreground,
                     modifier = Modifier.size(17.dp)
                 )
@@ -219,7 +219,7 @@ private fun SessionTabItem(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
-                contentDescription = "Закрыть сессию",
+                contentDescription = com.deck.terminal.data.tr("Закрыть сессию", "Close session"),
                 tint = fgColor,
                 modifier = Modifier.size(13.dp)
             )

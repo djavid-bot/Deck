@@ -41,13 +41,13 @@ object WifiShareManager {
     fun start(rootDir: File) {
         stopInternal(clearError = true)
         if (!rootDir.isDirectory || !rootDir.canRead()) {
-            _state.value = WifiShareState(error = "Нет доступа к папке для раздачи")
+            _state.value = WifiShareState(error = tr("Нет доступа к папке для раздачи", "Cannot access folder for sharing"))
             return
         }
         val canonicalRoot = runCatching { rootDir.canonicalFile }.getOrElse { rootDir.absoluteFile }
         val socket = openAvailableSocket()
         if (socket == null) {
-            _state.value = WifiShareState(error = "Не удалось открыть порт Wi-Fi сервера")
+            _state.value = WifiShareState(error = tr("Не удалось открыть порт Wi-Fi сервера", "Failed to open Wi-Fi server port"))
             return
         }
 
@@ -63,7 +63,7 @@ object WifiShareManager {
             url = "http://$ip:$port",
             port = port,
             uploadedCount = 0,
-            lastEvent = if (ip == "127.0.0.1") "Подключи Wi-Fi или точку доступа" else null
+            lastEvent = if (ip == "127.0.0.1") tr("Подключи Wi-Fi или точку доступа", "Connect Wi-Fi or enable hotspot") else null
         )
 
         acceptThread = Thread({
@@ -145,7 +145,7 @@ object WifiShareManager {
                         val rel = params["dir"].orEmpty()
                         val targetDir = resolveSafeFile(root, rel)
                         if (targetDir == null || !targetDir.isDirectory) {
-                            sendSimpleResponse(output, 404, "Not Found", "Папка не найдена")
+                            sendSimpleResponse(output, 404, "Not Found", tr("Папка не найдена", "Folder not found"))
                         } else {
                             val html = buildDirectoryHtml(root, targetDir, rel)
                             sendBytes(output, 200, "OK", "text/html; charset=utf-8", html.toByteArray(Charsets.UTF_8))
@@ -156,7 +156,7 @@ object WifiShareManager {
                         val rel = params["path"].orEmpty()
                         val targetFile = resolveSafeFile(root, rel)
                         if (targetFile == null || !targetFile.isFile || !targetFile.canRead()) {
-                            sendSimpleResponse(output, 404, "Not Found", "Файл не найден")
+                            sendSimpleResponse(output, 404, "Not Found", tr("Файл не найден", "File not found"))
                         } else {
                             streamFileDownload(output, targetFile)
                         }
@@ -169,14 +169,14 @@ object WifiShareManager {
                         val safeName = sanitizeFilename(rawName)
                         val contentLength = headers["content-length"]?.toLongOrNull() ?: -1L
                         if (targetDir == null || !targetDir.isDirectory || safeName.isEmpty() || contentLength < 0L) {
-                            sendSimpleResponse(output, 400, "Bad Request", "Некорректный запрос загрузки")
+                            sendSimpleResponse(output, 400, "Bad Request", tr("Некорректный запрос загрузки", "Invalid upload request"))
                         } else {
                             val dest = File(targetDir, safeName)
                             saveUploadedBody(input, dest, contentLength)
                             _state.update { cur ->
                                 cur.copy(
                                     uploadedCount = cur.uploadedCount + 1,
-                                    lastEvent = "Загружен: $safeName (${formatFileSize(contentLength)})"
+                                    lastEvent = tr("Загружен: $safeName (${formatFileSize(contentLength)})", "Uploaded: $safeName (${formatFileSize(contentLength)})")
                                 )
                             }
                             sendSimpleResponse(output, 200, "OK", "OK")
@@ -334,18 +334,18 @@ object WifiShareManager {
             if (cleanRel.isNotEmpty()) {
                 val parentRel = if ('/' in cleanRel) cleanRel.substringBeforeLast('/') else ""
                 val href = if (parentRel.isEmpty()) "/" else "/?dir=${encodeUrl(parentRel)}"
-                append("<a class='row' href='$href'><span class='tag'>..</span><span class='name'>Уровень выше</span><span class='meta'></span></a>")
+                append("<a class='row' href='$href'><span class='tag'>..</span><span class='name'>${tr("Уровень выше", "Up one level")}</span><span class='meta'></span></a>")
             }
             entries.forEach { f ->
                 val childRel = if (cleanRel.isEmpty()) f.name else "$cleanRel/${f.name}"
                 if (f.isDirectory) {
-                    append("<a class='row' href='/?dir=${encodeUrl(childRel)}'><span class='tag dir'>DIR</span><span class='name'>${escapeHtml(f.name)}</span><span class='meta'>Папка</span></a>")
+                    append("<a class='row' href='/?dir=${encodeUrl(childRel)}'><span class='tag dir'>DIR</span><span class='name'>${escapeHtml(f.name)}</span><span class='meta'>${tr("Папка", "Folder")}</span></a>")
                 } else {
                     append("<a class='row' href='/download?path=${encodeUrl(childRel)}'><span class='tag'>FILE</span><span class='name'>${escapeHtml(f.name)}</span><span class='meta'>${formatFileSize(f.length())}</span></a>")
                 }
             }
             if (entries.isEmpty()) {
-                append("<div class='empty'>Папка пуста</div>")
+                append("<div class='empty'>${tr("Папка пуста", "Folder is empty")}</div>")
             }
         }
 
@@ -372,7 +372,7 @@ object WifiShareManager {
             </style></head><body><div class="wrap">
             <h1>Deck · ${escapeHtml(displayTitle)}</h1>
             <div class="sub">Нажми на файл для скачивания или загрузи файлы с этого устройства</div>
-            <div class="upload"><input id="f" type="file" multiple><button onclick="up()">Загрузить</button><div id="st"></div></div>
+            <div class="upload"><input id="f" type="file" multiple><button onclick="up()">${tr("Загрузить", "Upload")}</button><div id="st"></div></div>
             <div class="list">$rowsHtml</div></div>
             <script>
             async function up(){

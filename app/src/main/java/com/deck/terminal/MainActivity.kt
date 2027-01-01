@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = false
         }
 
+        com.deck.terminal.data.DeckSettingsRepository(applicationContext).load()
         bootstrapInstaller = BootstrapInstaller(applicationContext)
 
         lifecycleScope.launch {

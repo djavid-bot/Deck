@@ -113,7 +113,7 @@ class BootstrapInstaller(private val context: Context) {
         try {
             _state.value = BootstrapState.Downloading(
                 abi = abi,
-                releaseTag = "Поиск релиза...",
+                releaseTag = com.deck.terminal.data.tr("Поиск релиза...", "Searching release..."),
                 bytesDownloaded = 0L,
                 totalBytes = -1L
             )
@@ -130,7 +130,7 @@ class BootstrapInstaller(private val context: Context) {
                 deleteRecursively(stagingDir)
             }
             if (!stagingDir.mkdirs()) {
-                throw IllegalStateException("Не удалось создать каталог распаковки: ${stagingDir.absolutePath}")
+                throw IllegalStateException(com.deck.terminal.data.tr("Не удалось создать каталог распаковки: ${stagingDir.absolutePath}", "Failed to create staging directory: ${stagingDir.absolutePath}"))
             }
 
             extractZipArchive(archiveFile, stagingDir)
@@ -143,7 +143,7 @@ class BootstrapInstaller(private val context: Context) {
                 deleteRecursively(prefixDir)
             }
             if (!stagingDir.renameTo(prefixDir)) {
-                throw IllegalStateException("Не удалось перенести окружение в ${prefixDir.absolutePath}")
+                throw IllegalStateException(com.deck.terminal.data.tr("Не удалось перенести окружение в ${prefixDir.absolutePath}", "Failed to move environment to ${prefixDir.absolutePath}"))
             }
 
             ensureRuntimeDirectories()
@@ -157,7 +157,7 @@ class BootstrapInstaller(private val context: Context) {
                 deleteRecursively(stagingDir)
             }
             _state.value = BootstrapState.Error(
-                message = t.message ?: "Ошибка установки Linux-окружения",
+                message = t.message ?: com.deck.terminal.data.tr("Ошибка установки Linux-окружения", "Linux environment install error"),
                 detail = t.javaClass.simpleName
             )
         }
@@ -242,17 +242,17 @@ class BootstrapInstaller(private val context: Context) {
                 val code = connection.responseCode
                 if (code in 300..399) {
                     val location = connection.getHeaderField("Location")
-                        ?: throw IllegalStateException("Сервер вернул редирект $code без заголовка Location")
+                        ?: throw IllegalStateException(com.deck.terminal.data.tr("Сервер вернул редирект $code без заголовка Location", "Server returned redirect $code without Location header"))
                     redirects++
                     if (redirects > maxRedirects) {
-                        throw IllegalStateException("Превышен лимит перенаправлений при загрузке bootstrap")
+                        throw IllegalStateException(com.deck.terminal.data.tr("Превышен лимит перенаправлений при загрузке bootstrap", "Too many redirects while downloading bootstrap"))
                     }
                     currentUrl = URL(URL(currentUrl), location).toString()
                     continue
                 }
 
                 if (code !in 200..299) {
-                    throw IllegalStateException("HTTP $code при загрузке bootstrap-$abi.zip")
+                    throw IllegalStateException(com.deck.terminal.data.tr("HTTP $code при загрузке bootstrap-$abi.zip", "HTTP $code while downloading bootstrap-$abi.zip"))
                 }
 
                 val totalBytes = connection.contentLengthLong
@@ -301,17 +301,17 @@ class BootstrapInstaller(private val context: Context) {
                 val outputFile = File(targetDir, entry.name)
                 val canonicalTarget = outputFile.canonicalPath
                 if (!canonicalTarget.startsWith(canonicalRoot) && canonicalTarget != targetDir.canonicalPath) {
-                    throw SecurityException("Обнаружен небезопасный путь в архиве: ${entry.name}")
+                    throw SecurityException(com.deck.terminal.data.tr("Обнаружен небезопасный путь в архиве: ${entry.name}", "Unsafe path detected in archive: ${entry.name}"))
                 }
 
                 if (entry.isDirectory) {
                     if (!outputFile.exists() && !outputFile.mkdirs()) {
-                        throw IllegalStateException("Не удалось создать директорию: ${outputFile.absolutePath}")
+                        throw IllegalStateException(com.deck.terminal.data.tr("Не удалось создать директорию: ${outputFile.absolutePath}", "Failed to create directory: ${outputFile.absolutePath}"))
                     }
                 } else {
                     val parent = outputFile.parentFile
                     if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                        throw IllegalStateException("Не удалось создать родительский каталог: ${parent.absolutePath}")
+                        throw IllegalStateException(com.deck.terminal.data.tr("Не удалось создать родительский каталог: ${parent.absolutePath}", "Failed to create parent directory: ${parent.absolutePath}"))
                     }
                     FileOutputStream(outputFile).use { fos ->
                         while (true) {
@@ -336,7 +336,7 @@ class BootstrapInstaller(private val context: Context) {
 
         _state.value = BootstrapState.Extracting(
             filesExtracted = extractedCount,
-            currentEntry = "Завершение распаковки"
+            currentEntry = com.deck.terminal.data.tr("Завершение распаковки", "Finalizing extraction")
         )
     }
 
@@ -355,7 +355,7 @@ class BootstrapInstaller(private val context: Context) {
         for (line in lines) {
             val parts = line.split(SYMLINK_DELIMITER)
             if (parts.size != 2) {
-                throw IllegalStateException("Некорректная запись в SYMLINKS.txt: $line")
+                throw IllegalStateException(com.deck.terminal.data.tr("Некорректная запись в SYMLINKS.txt: $line", "Invalid entry in SYMLINKS.txt: $line"))
             }
             val oldPath = parts[0]
             val newPathFile = File(targetDir, parts[1])

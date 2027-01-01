@@ -92,7 +92,7 @@ fun CommandHistoryScreen(
     fun copyCommand(cmd: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("Deck Command", cmd))
-        statusBanner = "Команда скопирована"
+        statusBanner = com.deck.terminal.data.tr("Команда скопирована", "Command copied")
     }
 
     Column(
@@ -136,7 +136,7 @@ fun CommandHistoryScreen(
                     .padding(horizontal = 10.dp)
             ) {
                 Text(
-                    text = "История команд",
+                    text = com.deck.terminal.data.tr("История команд", "Command history"),
                     color = DeckColors.Foreground,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -145,7 +145,7 @@ fun CommandHistoryScreen(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Уникальных: ${commands.size}",
+                    text = com.deck.terminal.data.tr("Уникальных: ${commands.size}", "Unique: ${commands.size}"),
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
@@ -204,7 +204,7 @@ fun CommandHistoryScreen(
                     decorationBox = { inner ->
                         if (query.isEmpty()) {
                             Text(
-                                text = "Поиск по истории (например: git, apt, ssh)...",
+                                text = com.deck.terminal.data.tr("Поиск по истории (например: git, apt, ssh)...", "Search history (e.g. git, apt, ssh)..."),
                                 color = DeckColors.Muted,
                                 fontFamily = FontFamily.SansSerif,
                                 fontSize = 12.sp,
@@ -277,7 +277,7 @@ fun CommandHistoryScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Чтение истории...",
+                        text = com.deck.terminal.data.tr("Чтение истории...", "Reading history..."),
                         color = DeckColors.Muted,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 13.sp
@@ -295,9 +295,9 @@ fun CommandHistoryScreen(
                 ) {
                     Text(
                         text = if (query.isBlank()) {
-                            "История пока пуста — выполни любую команду в терминале"
+                            com.deck.terminal.data.tr("История пока пуста — выполни любую команду в терминале", "History is empty — run any command in the terminal")
                         } else {
-                            "По запросу «$query» ничего не найдено"
+                            com.deck.terminal.data.tr("По запросу «$query» ничего не найдено", "No results for '$query'")
                         },
                         color = DeckColors.Muted,
                         fontFamily = FontFamily.SansSerif,
@@ -366,10 +366,10 @@ private fun HistoryCommandCard(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HistoryActionChip(label = "▶ Выполнить", primary = true, onClick = onRun)
-            HistoryActionChip(label = "Вставить", primary = false, onClick = onInsert)
+            HistoryActionChip(label = com.deck.terminal.data.tr("▶ Выполнить", "▶ Run"), primary = true, onClick = onRun)
+            HistoryActionChip(label = com.deck.terminal.data.tr("Вставить", "Insert"), primary = false, onClick = onInsert)
             Spacer(modifier = Modifier.weight(1f))
-            HistoryActionChip(label = "Коп.", primary = false, onClick = onCopy)
+            HistoryActionChip(label = com.deck.terminal.data.tr("Коп.", "Copy"), primary = false, onClick = onCopy)
         }
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deck.terminal.data.WifiShareState
+import com.deck.terminal.data.tr
 import com.deck.terminal.ui.theme.DeckColors
 import kotlinx.coroutines.delay
 
@@ -62,10 +63,7 @@ internal fun WifiShareBanner(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(5.dp))
@@ -89,7 +87,7 @@ internal fun WifiShareBanner(
                     .padding(horizontal = 10.dp)
             ) {
                 Text(
-                    text = state.url ?: state.error ?: "Wi-Fi сервер",
+                    text = state.url ?: state.error ?: tr("Wi-Fi сервер", "Wi-Fi server"),
                     color = if (state.error != null) DeckColors.Error else DeckColors.Foreground,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
@@ -99,8 +97,11 @@ internal fun WifiShareBanner(
                 )
                 val subtitle = when {
                     !state.lastEvent.isNullOrBlank() -> state.lastEvent
-                    state.rootDir != null -> "Папка: ${state.rootDir.name} · открой адрес в браузере"
-                    else -> "Локальная раздача файлов"
+                    state.rootDir != null -> tr(
+                        "Папка: ${state.rootDir.name} · открой адрес в браузере",
+                        "Folder: ${state.rootDir.name} · open URL in browser"
+                    )
+                    else -> tr("Локальная раздача файлов", "Local file sharing")
                 }
                 Text(
                     text = subtitle,
@@ -114,10 +115,7 @@ internal fun WifiShareBanner(
         }
 
         if (state.isRunning && !state.url.isNullOrBlank()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -132,7 +130,7 @@ internal fun WifiShareBanner(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (copied) "Скопировано" else "Копировать адрес",
+                        text = if (copied) tr("Скопировано", "Copied") else tr("Копировать адрес", "Copy URL"),
                         color = DeckColors.OnAccent,
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.SemiBold,
@@ -153,7 +151,7 @@ internal fun WifiShareBanner(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Стоп",
+                        text = tr("Стоп", "Stop"),
                         color = DeckColors.Foreground,
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.Medium,

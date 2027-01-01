@@ -46,16 +46,16 @@ fun loadDirectoryEntries(dir: File, showHidden: Boolean): List<FileEntry> {
 }
 
 fun readTextFileSafe(file: File): Result<String> = runCatching {
-    if (!file.isFile || !file.canRead()) error("Нет доступа к файлу")
+    if (!file.isFile || !file.canRead()) error(tr("Нет доступа к файлу", "Cannot access file"))
     val len = file.length()
     if (len > MAX_EDITABLE_BYTES) {
-        error("Файл слишком большой для редактора (${formatFileSize(len)}, лимит 512 КБ)")
+        error(tr("Файл слишком большой для редактора (${formatFileSize(len)}, лимит 512 КБ)", "File is too large for editor (${formatFileSize(len)}, 512 KB limit)"))
     }
     val bytes = file.readBytes()
     val sampleLimit = minOf(bytes.size, 4096)
     for (i in 0 until sampleLimit) {
         if (bytes[i] == 0.toByte()) {
-            error("Бинарный файл нельзя открыть в текстовом редакторе")
+            error(tr("Бинарный файл нельзя открыть в текстовом редакторе", "Binary files cannot be opened in the text editor"))
         }
     }
     bytes.toString(Charsets.UTF_8)
@@ -90,7 +90,7 @@ fun buildTerminalRunCommand(file: File, filesRoot: File): String {
 }
 
 fun toggleFileExecutable(file: File, enable: Boolean): Result<Boolean> = runCatching {
-    if (!file.isFile) error("Права +x можно менять только у файлов")
+    if (!file.isFile) error(tr("Права +x можно менять только у файлов", "Only files can toggle +x permission"))
     val path = file.absolutePath
     val mode = runCatching { Os.stat(path).st_mode and 0xFFF }.getOrNull()
     if (mode != null) {
@@ -101,13 +101,13 @@ fun toggleFileExecutable(file: File, enable: Boolean): Result<Boolean> = runCatc
     }
     val actual = file.canExecute()
     if (actual != enable) {
-        error("В этой папке (например /sdcard) нельзя менять +x")
+        error(tr("В этой папке (например /sdcard) нельзя менять +x", "Cannot toggle +x in this folder (e.g. /sdcard)"))
     }
     actual
 }
 
 fun shareFile(context: Context, file: File): Result<Unit> = runCatching {
-    if (!file.isFile || !file.canRead()) error("Нет доступа к файлу")
+    if (!file.isFile || !file.canRead()) error(tr("Нет доступа к файлу", "Cannot access file"))
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val ext = file.extension.lowercase(Locale.US)
     val mimeType = when (ext) {
@@ -121,7 +121,7 @@ fun shareFile(context: Context, file: File): Result<Unit> = runCatching {
         putExtra(Intent.EXTRA_SUBJECT, file.name)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    val chooser = Intent.createChooser(sendIntent, "Поделиться: ${file.name}").apply {
+    val chooser = Intent.createChooser(sendIntent, tr("Поделиться: ${file.name}", "Share: ${file.name}")).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     context.startActivity(chooser)

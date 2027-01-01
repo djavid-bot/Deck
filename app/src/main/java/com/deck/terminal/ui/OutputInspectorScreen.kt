@@ -64,10 +64,10 @@ private val URL_REGEX = Regex("""https?://[^\s<>"'\)\]]+""")
 private val LOCAL_HOST_REGEX = Regex("""\b(?:localhost|127\.0\.0\.1|0\.0\.0\.0):\d{2,5}(?:/[^\s<>"'\)\]]*)?""")
 private val MATCH_HIGHLIGHT = SpanStyle(background = Color(0x66FACC15), color = Color.White)
 
-private enum class InspectorMode(val label: String) {
-    Lines("Строки"),
-    Text("Текст"),
-    Links("Ссылки")
+private enum class InspectorMode(val labelRu: String, val labelEn: String) {
+    Lines("Строки", "Lines"),
+    Text("Текст", "Text"),
+    Links("Ссылки", "Links"); val label: String get() = com.deck.terminal.data.tr(labelRu, labelEn)
 }
 
 private data class OutputLine(
@@ -188,7 +188,7 @@ fun OutputInspectorScreen(
                     .padding(horizontal = 10.dp)
             ) {
                 Text(
-                    text = "Вывод терминала",
+                    text = com.deck.terminal.data.tr("Вывод терминала", "Terminal output"),
                     color = DeckColors.Foreground,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -197,7 +197,7 @@ fun OutputInspectorScreen(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Строк: ${lines.size} · Ссылок: ${links.size}",
+                    text = com.deck.terminal.data.tr("Строк: ${lines.size} · Ссылок: ${links.size}", "Lines: ${lines.size} · Links: ${links.size}"),
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
@@ -238,12 +238,12 @@ fun OutputInspectorScreen(
                         } else {
                             fullText
                         }
-                        copyToClipboard("Deck Output", payload, "Вывод скопирован")
+                        copyToClipboard("Deck Output", payload, com.deck.terminal.data.tr("Вывод скопирован", "Output copied"))
                     }
                     .padding(horizontal = 11.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = "Всё",
+                    text = com.deck.terminal.data.tr("Всё", "All"),
                     color = if (fullText.isNotEmpty()) DeckColors.OnAccent else DeckColors.Muted,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -321,7 +321,7 @@ fun OutputInspectorScreen(
                         decorationBox = { inner ->
                             if (searchQuery.isEmpty()) {
                                 Text(
-                                    text = "Фильтр по выводу (тап по строке = копировать)...",
+                                    text = com.deck.terminal.data.tr("Фильтр по выводу (тап по строке = копировать)...", "Filter output (tap a line to copy)..."),
                                     color = DeckColors.Muted,
                                     fontFamily = FontFamily.SansSerif,
                                     fontSize = 12.sp,
@@ -395,7 +395,7 @@ fun OutputInspectorScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Чтение буфера...",
+                        text = com.deck.terminal.data.tr("Чтение буфера...", "Reading buffer..."),
                         color = DeckColors.Muted,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 13.sp
@@ -411,7 +411,7 @@ fun OutputInspectorScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Буфер вывода пуст",
+                        text = com.deck.terminal.data.tr("Буфер вывода пуст", "Output buffer is empty"),
                         color = DeckColors.Muted,
                         fontFamily = FontFamily.SansSerif,
                         fontSize = 14.sp
@@ -438,7 +438,7 @@ fun OutputInspectorScreen(
                                     copyToClipboard(
                                         label = "Line ${line.number}",
                                         text = line.text,
-                                        banner = "Строка #${line.number} скопирована"
+                                        banner = com.deck.terminal.data.tr("Строка #${line.number} скопирована", "Line #${line.number} copied")
                                     )
                                 }
                             }
@@ -477,7 +477,7 @@ fun OutputInspectorScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Ссылки в выводе не найдены",
+                            text = com.deck.terminal.data.tr("Ссылки в выводе не найдены", "No links found in output"),
                             color = DeckColors.Muted,
                             fontFamily = FontFamily.SansSerif,
                             fontSize = 14.sp
@@ -496,11 +496,11 @@ fun OutputInspectorScreen(
                                 link = link,
                                 onOpen = {
                                     if (!openExternalUrl(context, link.url)) {
-                                        statusBanner = "Не удалось открыть ссылку"
+                                        statusBanner = com.deck.terminal.data.tr("Не удалось открыть ссылку", "Failed to open link")
                                     }
                                 },
                                 onCopy = {
-                                    copyToClipboard("Link", link.url, "Ссылка скопирована")
+                                    copyToClipboard("Link", link.url, com.deck.terminal.data.tr("Ссылка скопирована", "Link copied"))
                                 }
                             )
                         }
@@ -582,7 +582,7 @@ private fun LinkCard(
                     .padding(horizontal = 11.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = "Открыть",
+                    text = com.deck.terminal.data.tr("Открыть", "Open"),
                     color = DeckColors.OnAccent,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -598,7 +598,7 @@ private fun LinkCard(
                     .padding(horizontal = 11.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = "Копировать",
+                    text = com.deck.terminal.data.tr("Копировать", "Copy"),
                     color = DeckColors.Foreground,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Medium,

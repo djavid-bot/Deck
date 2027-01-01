@@ -76,11 +76,17 @@ class AiConfigRepository(context: Context) {
     }
 }
 
-private const val DECK_AI_SYSTEM_PROMPT =
+private fun deckAiSystemPrompt(): String = if (DeckI18n.isRussian()) {
     "Ты встроенный AI-ассистент мобильного Linux-терминала Deck на Android (окружение Termux/apt/bash). " +
         "Отвечай кратко и по делу на русском языке. " +
         "Если задачу можно решить командой, обязательно оберни готовую команду в блок ```bash ... ``` без знака $ в начале строк. " +
         "Не используй sudo (в Termux нет root). При разборе ошибок сразу объясни причину в 1-2 предложениях и дай точную команду исправления."
+} else {
+    "You are the built-in AI assistant inside Deck, a mobile Linux terminal for Android (Termux/apt/bash environment). " +
+        "Reply concisely and clearly in English. " +
+        "Whenever a task can be solved with a shell command, wrap the ready-to-run command in a ```bash ... ``` block without leading $ prompts. " +
+        "Never use sudo (there is no root in Termux). When debugging errors, explain the cause in 1-2 sentences and provide the exact fix command."
+}
 
 private val CODE_BLOCK_REGEX = Regex("""```(?:bash|sh|zsh|shell|console)?\s*\r?\n([\s\S]*?)```""", RegexOption.IGNORE_CASE)
 
@@ -93,13 +99,9 @@ fun extractShellCommands(text: String): List<String> {
         val cleanedLines = rawBlock.lines()
             .map { line -> line.trimEnd() }
             .filter { it.isNotBlank() }
-            .map { line ->
-                if (line.startsWith("$ ")) line.removePrefix("$ ") else line
-            }
+            .map { line -> if (line.startsWith("$ ")) line.removePrefix("$ ") else line }
         val cmd = cleanedLines.joinToString("\n").trim()
-        if (cmd.isNotEmpty() && !cmd.startsWith("#")) {
-            seen.add(cmd)
-        }
+        if (cmd.isNotEmpty() && !cmd.startsWith("#")) seen.add(cmd)
     }
     return seen.toList()
 }
@@ -115,7 +117,12 @@ fun sendAiPrompt(
     val baseUrl = config.baseUrl.trim().trimEnd('/').ifBlank { provider.defaultBaseUrl }
 
     if (provider.requiresKey && apiKey.isEmpty()) {
-        error("Укажи API-ключ для ${provider.label} в настройках AI (кнопка ⚙ API сверху)")
+        error(
+            tr(
+                "Укажи API-ключ для ${provider.label} в настройках AI (кнопка ⚙ API сверху)",
+                "Enter an API key for ${provider.label} in AI settings (⚙ API button above)"
+            )
+        )
     }
 
     val recent = history.filter { !it.isError }.takeLast(8)
@@ -150,23 +157,16 @@ private fun callGeminiApi(
     )
 
     val body = JSONObject()
-        .put(
-            "systemInstruction",
-            JSONObject().put("parts", JSONArray().put(JSONObject().put("text", DECK_AI_SYSTEM_PROMPT)))
-        )
+        .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", deckAiSystemPrompt()))))
         .put("contents", contents)
         .put("generationConfig", JSONObject().put("temperature", 0.2))
 
-    val raw = postJson(
-        endpoint = endpoint,
-        headers = mapOf("x-goog-api-key" to apiKey),
-        jsonBody = body.toString()
-    )
+    val raw = postJson(endpoint = endpoint, headers = mapOf("x-goog-api-key" to apiKey), jsonBody = body.toString())
     val root = JSONObject(raw)
-    val candidates = root.optJSONArray("candidates") ?: error("Пустой ответ от Gemini")
-    if (candidates.length() == 0) error("Модель не вернула ответ")
+    val candidates = root.optJSONArray("candidates") ?: error(tr("Пустой ответ от Gemini", "Empty response from Gemini"))
+    if (candidates.length() == 0) error(tr("Модель не вернула ответ", "Model returned no response"))
     val parts = candidates.getJSONObject(0).optJSONObject("content")?.optJSONArray("parts")
-        ?: error("Не удалось прочитать текст ответа Gemini")
+        ?: error(tr("Не удалось прочитать текст ответа Gemini", "Failed to read Gemini response text"))
     val sb = StringBuilder()
     for (i in 0 until parts.length()) {
         val partText = parts.optJSONObject(i)?.optString("text").orEmpty()
@@ -175,7 +175,7 @@ private fun callGeminiApi(
             sb.append(partText)
         }
     }
-    return sb.toString().trim().ifEmpty { error("Пустой текст ответа") }
+    return sb.toString().trim().ifEmpty { error(tr("Пустой текст ответа", "Empty response text")) }
 }
 
 private fun callOpenAiCompatibleApi(
@@ -187,7 +187,7 @@ private fun callOpenAiCompatibleApi(
 ): String {
     val endpoint = if (baseUrl.endsWith("/chat/completions")) baseUrl else "$baseUrl/chat/completions"
     val messages = JSONArray()
-    messages.put(JSONObject().put("role", "system").put("content", DECK_AI_SYSTEM_PROMPT))
+    messages.put(JSONObject().put("role", "system").put("content", deckAiSystemPrompt()))
     recent.forEach { msg ->
         messages.put(
             JSONObject()
@@ -203,15 +203,13 @@ private fun callOpenAiCompatibleApi(
         .put("messages", messages)
 
     val headers = LinkedHashMap<String, String>()
-    if (apiKey.isNotEmpty()) {
-        headers["Authorization"] = "Bearer $apiKey"
-    }
+    if (apiKey.isNotEmpty()) headers["Authorization"] = "Bearer $apiKey"
     val raw = postJson(endpoint = endpoint, headers = headers, jsonBody = body.toString())
     val root = JSONObject(raw)
-    val choices = root.optJSONArray("choices") ?: error("Пустой ответ от API")
-    if (choices.length() == 0) error("Модель не вернула ответ")
+    val choices = root.optJSONArray("choices") ?: error(tr("Пустой ответ от API", "Empty API response"))
+    if (choices.length() == 0) error(tr("Модель не вернула ответ", "Model returned no response"))
     val content = choices.getJSONObject(0).optJSONObject("message")?.optString("content").orEmpty().trim()
-    return content.ifEmpty { error("Пустой текст ответа") }
+    return content.ifEmpty { error(tr("Пустой текст ответа", "Empty response text")) }
 }
 
 private fun postJson(endpoint: String, headers: Map<String, String>, jsonBody: String): String {
@@ -228,18 +226,13 @@ private fun postJson(endpoint: String, headers: Map<String, String>, jsonBody: S
         conn.outputStream.use { it.write(jsonBody.toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-        val text = if (stream != null) {
-            BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
-        } else {
-            ""
-        }
+        val text = if (stream != null) BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() } else ""
         if (code !in 200..299) {
             val apiMsg = runCatching {
                 val errObj = JSONObject(text)
-                errObj.optJSONObject("error")?.optString("message")
-                    ?: errObj.optString("message")
+                errObj.optJSONObject("error")?.optString("message") ?: errObj.optString("message")
             }.getOrNull().orEmpty().trim()
-            error(if (apiMsg.isNotEmpty()) "HTTP $code: $apiMsg" else "Ошибка HTTP $code")
+            error(if (apiMsg.isNotEmpty()) "HTTP $code:$apiMsg" else tr("Ошибка HTTP $code", "HTTP error $code"))
         }
         return text
     } finally {

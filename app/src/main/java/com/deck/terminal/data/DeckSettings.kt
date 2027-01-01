@@ -7,11 +7,16 @@ object CursorStyles {
     const val UNDERLINE = 1
     const val BAR = 2
 
-    val all = listOf(
-        BLOCK to "Блок",
-        UNDERLINE to "Линия",
-        BAR to "Полоска"
-    )
+    val codes = listOf(BLOCK, UNDERLINE, BAR)
+
+    fun label(code: Int): String = when (code) {
+        UNDERLINE -> tr("Линия", "Underline")
+        BAR -> tr("Полоска", "Bar")
+        else -> tr("Блок", "Block")
+    }
+
+    val all: List<Pair<Int, String>>
+        get() = codes.map { it to label(it) }
 }
 
 data class DeckSettings(
@@ -19,7 +24,8 @@ data class DeckSettings(
     val cursorStyle: Int = CursorStyles.BLOCK,
     val hapticExtraKeys: Boolean = true,
     val keepScreenOn: Boolean = true,
-    val smoothInput: Boolean = true
+    val smoothInput: Boolean = true,
+    val language: String = AppLanguages.AUTO
 ) {
     companion object {
         const val MIN_FONT_SP = 10
@@ -40,16 +46,22 @@ class DeckSettingsRepository(context: Context) {
         val haptic = prefs.getBoolean(KEY_HAPTIC_EXTRA_KEYS, true)
         val keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true)
         val smoothInput = prefs.getBoolean(KEY_SMOOTH_INPUT, true)
+        val language = prefs.getString(KEY_LANGUAGE, AppLanguages.AUTO)
+            ?.takeIf { it in AppLanguages.all } ?: AppLanguages.AUTO
+        DeckI18n.applyMode(language)
         return DeckSettings(
             fontSizeSp = fontSize,
             cursorStyle = cursorStyle,
             hapticExtraKeys = haptic,
             keepScreenOn = keepScreenOn,
-            smoothInput = smoothInput
+            smoothInput = smoothInput,
+            language = language
         )
     }
 
     fun save(settings: DeckSettings) {
+        val validLang = settings.language.takeIf { it in AppLanguages.all } ?: AppLanguages.AUTO
+        DeckI18n.applyMode(validLang)
         prefs.edit()
             .putInt(
                 KEY_FONT_SIZE,
@@ -59,6 +71,7 @@ class DeckSettingsRepository(context: Context) {
             .putBoolean(KEY_HAPTIC_EXTRA_KEYS, settings.hapticExtraKeys)
             .putBoolean(KEY_KEEP_SCREEN_ON, settings.keepScreenOn)
             .putBoolean(KEY_SMOOTH_INPUT, settings.smoothInput)
+            .putString(KEY_LANGUAGE, validLang)
             .apply()
     }
 
@@ -69,5 +82,6 @@ class DeckSettingsRepository(context: Context) {
         private const val KEY_HAPTIC_EXTRA_KEYS = "haptic_extra_keys"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         private const val KEY_SMOOTH_INPUT = "smooth_input"
+        private const val KEY_LANGUAGE = "app_language"
     }
 }

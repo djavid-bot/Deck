@@ -59,10 +59,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private enum class GitTab(val label: String) {
-    Changes("Изменения"),
+private enum class GitTab(val labelRu: String, val labelEn: String = labelRu) {
+    Changes("Изменения", "Changes"),
     Diff("Diff"),
-    Log("Коммиты")
+    Log("Коммиты", "Commits"); val label: String get() = com.deck.terminal.data.tr(labelRu, labelEn)
 }
 
 private val DiffAddedBg = Color(0xFF0E2918)
@@ -83,10 +83,10 @@ internal fun GitRepoBanner(
         if (summary.behind > 0) append(" ↓${summary.behind}")
     }
     val statusLine = when {
-        !summary.gitInstalled -> "git не установлен · нажми для установки"
+        !summary.gitInstalled -> com.deck.terminal.data.tr("git не установлен · нажми для установки", "git is not installed · tap to install")
         summary.error != null -> summary.error
-        summary.changes.isEmpty() -> "Рабочее дерево чисто$syncText"
-        else -> "Изменено: ${summary.changes.size}$syncText"
+        summary.changes.isEmpty() -> com.deck.terminal.data.tr("Рабочее дерево чисто$syncText", "Working tree clean$syncText")
+        else -> com.deck.terminal.data.tr("Изменено: ${summary.changes.size}$syncText", "Modified: ${summary.changes.size}$syncText")
     }
 
     Row(
@@ -142,7 +142,7 @@ internal fun GitRepoBanner(
         }
 
         Text(
-            text = "Открыть →",
+            text = com.deck.terminal.data.tr("Открыть →", "Open →"),
             color = DeckColors.Foreground,
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.Medium,
@@ -208,9 +208,9 @@ internal fun GitPanelScreen(
             bannerIsError = !res.isSuccess
             val firstLine = res.output.lineSequence().firstOrNull { it.isNotBlank() }
             statusBanner = if (res.isSuccess) {
-                firstLine ?: "$label: готово"
+                firstLine ?: com.deck.terminal.data.tr("$label: готово", "$label: done")
             } else {
-                firstLine ?: "Ошибка: $label"
+                firstLine ?: com.deck.terminal.data.tr("Ошибка: $label", "Error: $label")
             }
             if (res.isSuccess && label == "Commit") {
                 commitMessage = ""
@@ -270,10 +270,10 @@ internal fun GitPanelScreen(
                 )
                 val s = summary
                 val subtitle = if (s == null) {
-                    "Загрузка..."
+                    com.deck.terminal.data.tr("Загрузка...", "Loading...")
                 } else {
                     buildString {
-                        append("Ветка: ${s.branch}")
+                        append(com.deck.terminal.data.tr("Ветка: ${s.branch}", "Branch: ${s.branch}"))
                         if (s.ahead > 0) append(" · ↑${s.ahead}")
                         if (s.behind > 0) append(" · ↓${s.behind}")
                     }
@@ -342,7 +342,7 @@ internal fun GitPanelScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Пакет git не установлен в окружении Deck",
+                    text = com.deck.terminal.data.tr("Пакет git не установлен в окружении Deck", "git package is not installed in Deck"),
                     color = DeckColors.Foreground,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -357,7 +357,7 @@ internal fun GitPanelScreen(
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     Text(
-                        text = "Установить git в терминале",
+                        text = com.deck.terminal.data.tr("Установить git в терминале", "Install git in terminal"),
                         color = DeckColors.OnAccent,
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.SemiBold,
@@ -484,7 +484,7 @@ internal fun GitPanelScreen(
                                 decorationBox = { inner ->
                                     if (commitMessage.isEmpty()) {
                                         Text(
-                                            text = "Сообщение коммита (git add -A && commit)...",
+                                            text = com.deck.terminal.data.tr("Сообщение коммита (git add -A && commit)...", "Commit message (git add -A && commit)..."),
                                             color = DeckColors.Muted,
                                             fontFamily = FontFamily.SansSerif,
                                             fontSize = 12.sp,
@@ -541,7 +541,7 @@ internal fun GitPanelScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Нет несохранённых изменений",
+                                text = com.deck.terminal.data.tr("Нет несохранённых изменений", "No uncommitted changes"),
                                 color = DeckColors.Muted,
                                 fontFamily = FontFamily.SansSerif,
                                 fontSize = 13.sp
@@ -595,7 +595,7 @@ internal fun GitPanelScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             ToolbarIconButton(
-                                text = "Все файлы",
+                                text = com.deck.terminal.data.tr("Все файлы", "All files"),
                                 enabled = true,
                                 onClick = { selectedChange = null }
                             )
@@ -616,7 +616,7 @@ internal fun GitPanelScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Загрузка diff...",
+                                text = com.deck.terminal.data.tr("Загрузка diff...", "Loading diff..."),
                                 color = DeckColors.Muted,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 13.sp
@@ -672,7 +672,7 @@ internal fun GitPanelScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Коммитов пока нет",
+                            text = com.deck.terminal.data.tr("Коммитов пока нет", "No commits yet"),
                             color = DeckColors.Muted,
                             fontFamily = FontFamily.SansSerif,
                             fontSize = 13.sp

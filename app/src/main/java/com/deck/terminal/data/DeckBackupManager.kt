@@ -43,6 +43,7 @@ fun exportDeckBackup(context: Context, uri: Uri): Result<BackupStats> = runCatch
                 put("hapticExtraKeys", settings.hapticExtraKeys)
                 put("keepScreenOn", settings.keepScreenOn)
                 put("smoothInput", settings.smoothInput)
+                put("language", settings.language)
             }
         )
         put(
@@ -83,7 +84,7 @@ fun exportDeckBackup(context: Context, uri: Uri): Result<BackupStats> = runCatch
 
     val payload = root.toString(2).toByteArray(Charsets.UTF_8)
     val stream = context.contentResolver.openOutputStream(uri)
-        ?: error("Не удалось открыть файл для записи")
+        ?: error(tr("Не удалось открыть файл для записи", "Failed to open file for writing"))
     stream.use { it.write(payload) }
 
     BackupStats(commandsCount = commands.size, sshCount = sshProfiles.size)
@@ -91,7 +92,7 @@ fun exportDeckBackup(context: Context, uri: Uri): Result<BackupStats> = runCatch
 
 fun importDeckBackup(context: Context, uri: Uri): Result<BackupRestoreResult> = runCatching {
     val stream = context.contentResolver.openInputStream(uri)
-        ?: error("Не удалось открыть файл бэкапа")
+        ?: error(tr("Не удалось открыть файл бэкапа", "Failed to open backup file"))
     val raw = stream.use { it.readBytes().toString(Charsets.UTF_8) }
     val root = JSONObject(raw)
 
@@ -100,6 +101,8 @@ fun importDeckBackup(context: Context, uri: Uri): Result<BackupRestoreResult> = 
     val currentSettings = settingsRepo.load()
     val settingsObj = root.optJSONObject("settings")
     val restoredSettings = if (settingsObj != null) {
+        val lang = settingsObj.optString("language", currentSettings.language)
+            .takeIf { it in AppLanguages.all } ?: currentSettings.language
         DeckSettings(
             fontSizeSp = settingsObj.optInt("fontSizeSp", currentSettings.fontSizeSp)
                 .coerceIn(DeckSettings.MIN_FONT_SP, DeckSettings.MAX_FONT_SP),
@@ -107,7 +110,8 @@ fun importDeckBackup(context: Context, uri: Uri): Result<BackupRestoreResult> = 
                 .coerceIn(0, 2),
             hapticExtraKeys = settingsObj.optBoolean("hapticExtraKeys", currentSettings.hapticExtraKeys),
             keepScreenOn = settingsObj.optBoolean("keepScreenOn", currentSettings.keepScreenOn),
-            smoothInput = settingsObj.optBoolean("smoothInput", currentSettings.smoothInput)
+            smoothInput = settingsObj.optBoolean("smoothInput", currentSettings.smoothInput),
+            language = lang
         )
     } else {
         currentSettings
@@ -165,7 +169,7 @@ fun importDeckBackup(context: Context, uri: Uri): Result<BackupRestoreResult> = 
     }
 
     if (settingsObj == null && restoredCommands == null && restoredSsh == null) {
-        error("Файл не похож на бэкап Deck")
+        error(tr("Файл не похож на бэкап Deck", "File does not look like a Deck backup"))
     }
 
     settingsRepo.save(restoredSettings)

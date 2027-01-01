@@ -61,7 +61,7 @@ fun collectSystemSnapshot(context: Context): SystemSnapshot {
         internalTotalBytes = intTotal,
         sdFreeBytes = sdFree,
         sdTotalBytes = sdTotal,
-        localIp = detectLocalIpv4() ?: "Нет сети",
+        localIp = detectLocalIpv4() ?: tr("Нет сети", "No network"),
         cpuCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1),
         uptimeMs = SystemClock.elapsedRealtime(),
         abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty().ifBlank { "unknown" },
@@ -71,13 +71,11 @@ fun collectSystemSnapshot(context: Context): SystemSnapshot {
 }
 
 fun killProcessByPid(pid: Int): Result<Unit> = runCatching {
-    if (pid <= 1) error("Некорректный PID")
-    if (pid == Process.myPid()) error("Главный процесс Deck нельзя завершить")
+    if (pid <= 1) error(tr("Некорректный PID", "Invalid PID"))
+    if (pid == Process.myPid()) error(tr("Главный процесс Deck нельзя завершить", "Cannot kill the main Deck process"))
     Os.kill(pid, OsConstants.SIGTERM)
     Thread.sleep(120L)
-    if (File("/proc/$pid").exists()) {
-        runCatching { Os.kill(pid, OsConstants.SIGKILL) }
-    }
+    if (File("/proc/$pid").exists()) runCatching { Os.kill(pid, OsConstants.SIGKILL) }
 }
 
 fun formatStorageGb(bytes: Long): String {
@@ -96,16 +94,15 @@ fun formatUptimeShort(millis: Long): String {
     val hours = (totalMin % (60L * 24L)) / 60L
     val mins = totalMin % 60L
     return when {
-        days > 0L -> "${days}д ${hours}ч"
-        hours > 0L -> "${hours}ч ${mins}м"
-        else -> "${mins}м"
+        days > 0L -> tr("${days}д ${hours}ч", "${days}d${hours}h")
+        hours > 0L -> tr("${hours}ч ${mins}м", "${hours}h${mins}m")
+        else -> tr("${mins}м", "${mins}m")
     }
 }
 
 private fun scanDeckProcesses(): List<DeckProcessInfo> {
     val myPid = Process.myPid()
-    val procDir = File("/proc")
-    val entries = procDir.listFiles() ?: return emptyList()
+    val entries = File("/proc").listFiles() ?: return emptyList()
     val result = mutableListOf<DeckProcessInfo>()
 
     for (dir in entries) {
@@ -117,9 +114,7 @@ private fun scanDeckProcesses(): List<DeckProcessInfo> {
 
         val rawCmd = runCatching { cmdFile.readBytes() }.getOrNull() ?: continue
         if (rawCmd.isEmpty()) continue
-        val cmdLine = rawCmd.toString(Charsets.UTF_8)
-            .replace('\u0000', ' ')
-            .trim()
+        val cmdLine = rawCmd.toString(Charsets.UTF_8).replace('\u0000', ' ').trim()
         if (cmdLine.isEmpty()) continue
 
         val comm = runCatching { File(dir, "comm").readText(Charsets.UTF_8).trim() }
@@ -141,16 +136,7 @@ private fun scanDeckProcesses(): List<DeckProcessInfo> {
             }
         }
 
-        result.add(
-            DeckProcessInfo(
-                pid = pid,
-                name = comm,
-                commandLine = cmdLine,
-                rssKb = rssKb,
-                state = state,
-                isSelf = pid == myPid
-            )
-        )
+        result.add(DeckProcessInfo(pid, comm, cmdLine, rssKb, state, pid == myPid))
     }
 
     return result.sortedWith(

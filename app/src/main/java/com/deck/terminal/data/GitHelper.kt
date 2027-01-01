@@ -89,7 +89,7 @@ fun loadGitRepoSummary(context: Context, repoRoot: File): GitRepoSummary {
             repoRoot = repoRoot,
             branch = fallbackBranch,
             gitInstalled = true,
-            error = res.output.lineSequence().firstOrNull { it.isNotBlank() } ?: "Ошибка git status"
+            error = res.output.lineSequence().firstOrNull { it.isNotBlank() } ?: tr("Ошибка git status", "git status error")
         )
     }
 
@@ -149,12 +149,12 @@ fun loadGitRepoSummary(context: Context, repoRoot: File): GitRepoSummary {
 fun loadGitDiffText(context: Context, repoRoot: File, change: GitFileChange? = null): String {
     if (change != null && change.isUntracked) {
         val target = File(repoRoot, change.path)
-        if (!target.isFile || !target.canRead()) return "Новый файл (нет доступа для чтения)"
-        if (target.length() > 256L * 1024L) return "Новый файл слишком большой для предпросмотра"
+        if (!target.isFile || !target.canRead()) return tr("Новый файл (нет доступа для чтения)", "New file (not readable)")
+        if (target.length() > 256L * 1024L) return tr("Новый файл слишком большой для предпросмотра", "New file is too large to preview")
         val lines = runCatching { target.readLines(Charsets.UTF_8) }.getOrDefault(emptyList())
         val preview = lines.take(250).joinToString("\n") { "+$it" }
-        val tail = if (lines.size > 250) "\n... (ещё ${lines.size - 250} строк)" else ""
-        return "+++ b/${change.path} (новый файл)\n$preview$tail"
+        val tail = if (lines.size > 250) tr("\n... (ещё ${lines.size - 250} строк)", "\n... (${lines.size - 250} more lines)") else ""
+        return tr("+++ b/${change.path} (новый файл)\n$preview$tail", "+++ b/${change.path} (new file)\n$preview$tail")
     }
 
     if (change != null) {
@@ -163,7 +163,7 @@ fun loadGitDiffText(context: Context, repoRoot: File, change: GitFileChange? = n
         val diffWork = runGitCommand(context, repoRoot, arrayOf("diff", "--", change.path))
         if (diffWork.output.isNotBlank()) return diffWork.output
         val diffCached = runGitCommand(context, repoRoot, arrayOf("diff", "--cached", "--", change.path))
-        return diffCached.output.ifBlank { "Нет текстовых отличий для ${change.path}" }
+        return diffCached.output.ifBlank { tr("Нет текстовых отличий для ${change.path}", "No text diff for ${change.path}") }
     }
 
     val combined = buildString {
@@ -175,7 +175,7 @@ fun loadGitDiffText(context: Context, repoRoot: File, change: GitFileChange? = n
             append(staged.output.trimEnd())
         }
     }
-    return combined.ifBlank { "Нет изменений в отслеживаемых файлах" }
+    return combined.ifBlank { tr("Нет изменений в отслеживаемых файлах", "No changes in tracked files") }
 }
 
 fun loadRecentGitCommits(context: Context, repoRoot: File): List<String> {
@@ -190,7 +190,7 @@ fun loadRecentGitCommits(context: Context, repoRoot: File): List<String> {
 
 fun gitCommitAll(context: Context, repoRoot: File, message: String): GitCmdResult {
     val cleanMsg = message.trim()
-    if (cleanMsg.isEmpty()) return GitCmdResult(1, "Введи текст коммита")
+    if (cleanMsg.isEmpty()) return GitCmdResult(1, tr("Введи текст коммита", "Enter a commit message"))
     val addRes = runGitCommand(context, repoRoot, arrayOf("add", "-A"), timeoutMs = 20_000L)
     if (!addRes.isSuccess) return addRes
     return runGitCommand(context, repoRoot, arrayOf("commit", "-m", cleanMsg), timeoutMs = 20_000L)
@@ -289,12 +289,12 @@ fun runGitCommand(
         if (exitCode == null) {
             process.destroyForcibly()
             readerThread.join(500L)
-            return GitCmdResult(124, "Таймаут команды git (если нужен пароль — открой >_ терминал)")
+            return GitCmdResult(124, tr("Таймаут команды git (если нужен пароль — открой >_ терминал)", "Git command timed out (if auth is needed, open >_ terminal)"))
         }
         readerThread.join(1000L)
         GitCmdResult(exitCode, outputBuf.toString().trimEnd())
     } catch (t: Throwable) {
-        GitCmdResult(1, t.message ?: "Не удалось запустить git")
+        GitCmdResult(1, t.message ?: tr("Не удалось запустить git", "Failed to run git"))
     }
 }
 

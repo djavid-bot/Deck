@@ -53,11 +53,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 
-private enum class DeckTab(val glyph: String, val label: String) {
-    Terminal(">_", "Терминал"),
-    Files("~/", "Файлы"),
-    Commands("#", "Команды"),
-    Ssh("@", "SSH")
+private enum class DeckTab(val glyph: String, val labelRu: String, val labelEn: String) {
+    Terminal(">_", "Терминал", "Terminal"),
+    Files("~/", "Файлы", "Files"),
+    Commands("#", "Команды", "Commands"),
+    Ssh("@", "SSH", "SSH"); val label: String get() = com.deck.terminal.data.tr(labelRu, labelEn)
 }
 
 @Composable
@@ -80,7 +80,7 @@ fun TerminalScreen(
                 if (service == null) {
                     BootstrapOverlay(
                         title = "Deck",
-                        subtitle = "Подключение к фоновому сервису сессий...",
+                        subtitle = com.deck.terminal.data.tr("Подключение к фоновому сервису сессий...", "Connecting to background session service..."),
                         progress = null,
                         detail = null,
                         error = null,
@@ -94,7 +94,7 @@ fun TerminalScreen(
             is BootstrapState.Checking -> {
                 BootstrapOverlay(
                     title = "Deck",
-                    subtitle = "Проверка Linux-окружения...",
+                    subtitle = com.deck.terminal.data.tr("Проверка Linux-окружения...", "Checking Linux environment..."),
                     progress = null,
                     detail = null,
                     error = null,
@@ -111,8 +111,8 @@ fun TerminalScreen(
                 }
                 val percent = state.progress?.let { "${(it * 100).toInt()}%" } ?: "..."
                 BootstrapOverlay(
-                    title = "Инициализация окружения",
-                    subtitle = "Загрузка bootstrap-${state.abi}.zip ($percent)",
+                    title = com.deck.terminal.data.tr("Инициализация окружения", "Setting up environment"),
+                    subtitle = com.deck.terminal.data.tr("Загрузка bootstrap-${state.abi}.zip ($percent)", "Downloading bootstrap-${state.abi}.zip ($percent)"),
                     progress = state.progress,
                     detail = "${state.releaseTag} · $sizeLabel",
                     error = null,
@@ -122,8 +122,8 @@ fun TerminalScreen(
 
             is BootstrapState.Extracting -> {
                 BootstrapOverlay(
-                    title = "Инициализация окружения",
-                    subtitle = "Распаковка файлов (${state.filesExtracted})",
+                    title = com.deck.terminal.data.tr("Инициализация окружения", "Setting up environment"),
+                    subtitle = com.deck.terminal.data.tr("Распаковка файлов (${state.filesExtracted})", "Extracting files (${state.filesExtracted})"),
                     progress = null,
                     detail = state.currentEntry,
                     error = null,
@@ -138,7 +138,7 @@ fun TerminalScreen(
                     null
                 }
                 BootstrapOverlay(
-                    title = "Инициализация окружения",
+                    title = com.deck.terminal.data.tr("Инициализация окружения", "Setting up environment"),
                     subtitle = "Создание симлинков (${state.symlinksCreated} / ${state.totalSymlinks})",
                     progress = ratio,
                     detail = "SYMLINKS.txt → Os.symlink",
@@ -149,8 +149,8 @@ fun TerminalScreen(
 
             is BootstrapState.ApplyingPermissions -> {
                 BootstrapOverlay(
-                    title = "Инициализация окружения",
-                    subtitle = "Настройка прав доступа (chmod 700)",
+                    title = com.deck.terminal.data.tr("Инициализация окружения", "Setting up environment"),
+                    subtitle = com.deck.terminal.data.tr("Настройка прав доступа (chmod 700)", "Applying permissions (chmod 700)"),
                     progress = 0.96f,
                     detail = "usr/bin · usr/libexec",
                     error = null,
@@ -160,7 +160,7 @@ fun TerminalScreen(
 
             is BootstrapState.Error -> {
                 BootstrapOverlay(
-                    title = "Ошибка установки",
+                    title = com.deck.terminal.data.tr("Ошибка установки", "Installation error"),
                     subtitle = state.message,
                     progress = 0f,
                     detail = state.detail,
@@ -652,7 +652,7 @@ private fun BootstrapOverlay(
                     )
                 ) {
                     Text(
-                        text = "Повторить установку",
+                        text = com.deck.terminal.data.tr("Повторить установку", "Retry installation"),
                         fontWeight = FontWeight.Medium,
                         fontSize = 13.sp
                     )

@@ -158,7 +158,7 @@ fun FilesScreen(
                 refreshTick++
             }
         } else {
-            statusBanner = "Разрешение на доступ к памяти не выдано"
+            statusBanner = com.deck.terminal.data.tr("Разрешение на доступ к памяти не выдано", "Storage permission not granted")
         }
     }
 
@@ -198,7 +198,7 @@ fun FilesScreen(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 if (!openAllFilesAccessSettings(context)) {
                     pendingStorageTarget = null
-                    statusBanner = "Открой Настройки → Приложения → Deck → Разрешения"
+                    statusBanner = com.deck.terminal.data.tr("Открой Настройки → Приложения → Deck → Разрешения", "Open Settings → Apps → Deck → Permissions")
                 }
             } else {
                 storagePermissionLauncher.launch(
@@ -225,7 +225,7 @@ fun FilesScreen(
                 editorText = text
                 originalText = text
             }.onFailure { err ->
-                statusBanner = err.message ?: "Не удалось открыть файл"
+                statusBanner = err.message ?: com.deck.terminal.data.tr("Не удалось открыть файл", "Failed to open file")
             }
         }
     }
@@ -243,10 +243,10 @@ fun FilesScreen(
                     editingFile = null
                     editorStatus = null
                 } else {
-                    editorStatus = "Сохранено"
+                    editorStatus = com.deck.terminal.data.tr("Сохранено", "Saved")
                 }
             }.onFailure { err ->
-                editorStatus = "Ошибка: ${err.message ?: "нет доступа"}"
+                editorStatus = com.deck.terminal.data.tr("Ошибка: ${err.message ?: "нет доступа"}", "Error: ${err.message ?: "access denied"}")
             }
         }
     }
@@ -259,7 +259,7 @@ fun FilesScreen(
                     runCatching { target.writeText(editorText, Charsets.UTF_8) }
                 }
                 if (saved.isFailure) {
-                    editorStatus = "Ошибка сохранения перед запуском"
+                    editorStatus = com.deck.terminal.data.tr("Ошибка сохранения перед запуском", "Failed to save before running")
                     return@launch
                 }
                 originalText = editorText
@@ -368,7 +368,7 @@ fun FilesScreen(
                             .padding(end = 10.dp)
                     ) {
                         Text(
-                            text = "Файлы",
+                            text = com.deck.terminal.data.tr("Файлы", "Files"),
                             color = DeckColors.Foreground,
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.SemiBold,
@@ -416,7 +416,7 @@ fun FilesScreen(
                             .padding(horizontal = 12.dp, vertical = 9.dp)
                     ) {
                         Text(
-                            text = "+ Создать",
+                            text = com.deck.terminal.data.tr("+ Создать", "+ New"),
                             color = DeckColors.OnAccent,
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.SemiBold,
@@ -445,7 +445,7 @@ fun FilesScreen(
                         onClick = { openStorageDir(sdCardDir) }
                     )
                     QuickPathChip(
-                        label = "Загрузки",
+                        label = com.deck.terminal.data.tr("Загрузки", "Downloads"),
                         selected = isSameFile(currentDir, downloadsDir),
                         onClick = { openStorageDir(downloadsDir) }
                     )
@@ -457,12 +457,12 @@ fun FilesScreen(
                         )
                     }
                     QuickPathChip(
-                        label = if (showHidden) "Скрытые: вкл" else "Скрытые: выкл",
+                        label = if (showHidden) com.deck.terminal.data.tr("Скрытые: вкл", "Hidden: on") else com.deck.terminal.data.tr("Скрытые: выкл", "Hidden: off"),
                         selected = showHidden,
                         onClick = { showHidden = !showHidden }
                     )
                     QuickPathChip(
-                        label = if (wifiState.isRunning && wifiState.rootDir != null && isSameFile(wifiState.rootDir!!, currentDir)) "Wi-Fi: вкл" else "Wi-Fi",
+                        label = if (wifiState.isRunning && wifiState.rootDir != null && isSameFile(wifiState.rootDir!!, currentDir)) com.deck.terminal.data.tr("Wi-Fi: вкл", "Wi-Fi: on") else "Wi-Fi",
                         selected = wifiState.isRunning,
                         onClick = {
                             val same = wifiState.rootDir?.let { isSameFile(it, currentDir) } == true
@@ -474,7 +474,7 @@ fun FilesScreen(
                         }
                     )
                     QuickPathChip(
-                        label = "Обновить",
+                        label = com.deck.terminal.data.tr("Обновить", "Refresh"),
                         selected = false,
                         onClick = {
                             statusBanner = null
@@ -497,19 +497,19 @@ fun FilesScreen(
                             onPaste = {
                                 if (fileOpBusy) return@FileClipboardBanner
                                 fileOpBusy = true
-                                statusBanner = if (clip.op == ClipboardOp.COPY) "Копирование..." else "Перемещение..."
+                                statusBanner = if (clip.op == ClipboardOp.COPY) com.deck.terminal.data.tr("Копирование...", "Copying...") else com.deck.terminal.data.tr("Перемещение...", "Moving...")
                                 scope.launch {
                                     val res = withContext(Dispatchers.IO) {
                                         copyOrMoveEntry(clip.source, currentDir, clip.op)
                                     }
                                     fileOpBusy = false
                                     res.onSuccess { dest ->
-                                        val label = if (clip.op == ClipboardOp.COPY) "Скопировано" else "Перемещено"
+                                        val label = if (clip.op == ClipboardOp.COPY) com.deck.terminal.data.tr("Скопировано", "Copied") else com.deck.terminal.data.tr("Перемещено", "Moved")
                                         statusBanner = "$label: ${dest.name}"
                                         if (clip.op == ClipboardOp.MOVE) clipboardItem = null
                                         refreshTick++
                                     }.onFailure { err ->
-                                        statusBanner = err.message ?: "Ошибка операции"
+                                        statusBanner = err.message ?: com.deck.terminal.data.tr("Ошибка операции", "Operation failed")
                                     }
                                 }
                             },
@@ -572,7 +572,7 @@ fun FilesScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Загрузка...",
+                            text = com.deck.terminal.data.tr("Загрузка...", "Loading..."),
                             color = DeckColors.Muted,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 13.sp
@@ -603,7 +603,7 @@ fun FilesScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "Папка пуста",
+                                        text = com.deck.terminal.data.tr("Папка пуста", "Folder is empty"),
                                         color = DeckColors.Muted,
                                         fontSize = 14.sp
                                     )
@@ -633,7 +633,7 @@ fun FilesScreen(
                                                     statusBanner = if (enabled) "chmod +x: ${entry.name}" else "chmod -x: ${entry.name}"
                                                     refreshTick++
                                                 }.onFailure { err ->
-                                                    statusBanner = err.message ?: "Не удалось изменить права"
+                                                    statusBanner = err.message ?: com.deck.terminal.data.tr("Не удалось изменить права", "Failed to change permissions")
                                                 }
                                             }
                                         }
@@ -641,30 +641,30 @@ fun FilesScreen(
                                     onShare = if (!entry.isDirectory) {
                                         {
                                             shareFile(context, entry.file).onFailure { err ->
-                                                statusBanner = err.message ?: "Не удалось поделиться файлом"
+                                                statusBanner = err.message ?: com.deck.terminal.data.tr("Не удалось поделиться файлом", "Failed to share file")
                                             }
                                         }
                                     } else null,
                                     onCopy = {
                                         clipboardItem = FileClipboardItem(entry.file, ClipboardOp.COPY)
-                                        statusBanner = "Копировать: ${entry.name}"
+                                        statusBanner = com.deck.terminal.data.tr("Копировать: ${entry.name}", "Copy: ${entry.name}")
                                     },
                                     onMove = {
                                         clipboardItem = FileClipboardItem(entry.file, ClipboardOp.MOVE)
-                                        statusBanner = "Переместить: ${entry.name}"
+                                        statusBanner = com.deck.terminal.data.tr("Переместить: ${entry.name}", "Move: ${entry.name}")
                                     },
                                     onZip = {
                                         if (!fileOpBusy) {
                                             fileOpBusy = true
-                                            statusBanner = "Упаковка ${entry.name} в .zip..."
+                                            statusBanner = com.deck.terminal.data.tr("Упаковка ${entry.name} в .zip...", "Zipping ${entry.name}...")
                                             scope.launch {
                                                 val res = withContext(Dispatchers.IO) { compressToZip(entry.file, currentDir) }
                                                 fileOpBusy = false
                                                 res.onSuccess { zip ->
-                                                    statusBanner = "Создан архив: ${zip.name}"
+                                                    statusBanner = com.deck.terminal.data.tr("Создан архив: ${zip.name}", "Archive created: ${zip.name}")
                                                     refreshTick++
                                                 }.onFailure { err ->
-                                                    statusBanner = err.message ?: "Ошибка создания архива"
+                                                    statusBanner = err.message ?: com.deck.terminal.data.tr("Ошибка создания архива", "Failed to create archive")
                                                 }
                                             }
                                         }
@@ -674,15 +674,15 @@ fun FilesScreen(
                                             if (isZipLikeFile(entry.file)) {
                                                 if (!fileOpBusy) {
                                                     fileOpBusy = true
-                                                    statusBanner = "Распаковка ${entry.name}..."
+                                                    statusBanner = com.deck.terminal.data.tr("Распаковка ${entry.name}...", "Extracting ${entry.name}...")
                                                     scope.launch {
                                                         val res = withContext(Dispatchers.IO) { extractZipFile(entry.file, currentDir) }
                                                         fileOpBusy = false
                                                         res.onSuccess { outDir ->
-                                                            statusBanner = "Распаковано в: ${outDir.name}"
+                                                            statusBanner = com.deck.terminal.data.tr("Распаковано в: ${outDir.name}", "Extracted to: ${outDir.name}")
                                                             refreshTick++
                                                         }.onFailure { err ->
-                                                            statusBanner = err.message ?: "Ошибка распаковки"
+                                                            statusBanner = err.message ?: com.deck.terminal.data.tr("Ошибка распаковки", "Extraction failed")
                                                         }
                                                     }
                                                 }
@@ -711,12 +711,12 @@ fun FilesScreen(
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
                             val target = File(currentDir, name)
-                            if (target.exists()) error("Уже существует: $name")
+                            if (target.exists()) error(com.deck.terminal.data.tr("Уже существует: $name", "Already exists: $name"))
                             if (isFolder) {
-                                if (!target.mkdirs()) error("Не удалось создать папку")
+                                if (!target.mkdirs()) error(com.deck.terminal.data.tr("Не удалось создать папку", "Failed to create folder"))
                             } else {
                                 target.parentFile?.mkdirs()
-                                if (!target.createNewFile()) error("Не удалось создать файл")
+                                if (!target.createNewFile()) error(com.deck.terminal.data.tr("Не удалось создать файл", "Failed to create file"))
                             }
                             target
                         }
@@ -726,7 +726,7 @@ fun FilesScreen(
                         refreshTick++
                         if (!isFolder) openFileInEditor(created)
                     }.onFailure { err ->
-                        statusBanner = err.message ?: "Ошибка создания"
+                        statusBanner = err.message ?: com.deck.terminal.data.tr("Ошибка создания", "Creation failed")
                     }
                 }
             }
@@ -744,15 +744,15 @@ fun FilesScreen(
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
                             val dest = File(entry.file.parentFile, newName)
-                            if (dest.exists()) error("Имя уже занято: $newName")
-                            if (!entry.file.renameTo(dest)) error("Не удалось переименовать")
+                            if (dest.exists()) error(com.deck.terminal.data.tr("Имя уже занято: $newName", "Name already exists: $newName"))
+                            if (!entry.file.renameTo(dest)) error(com.deck.terminal.data.tr("Не удалось переименовать", "Failed to rename"))
                         }
                     }
                     result.onSuccess {
                         statusBanner = null
                         refreshTick++
                     }.onFailure { err ->
-                        statusBanner = err.message ?: "Ошибка переименования"
+                        statusBanner = err.message ?: com.deck.terminal.data.tr("Ошибка переименования", "Rename failed")
                     }
                 }
             }
@@ -773,14 +773,14 @@ fun FilesScreen(
                             } else {
                                 entry.file.delete()
                             }
-                            if (!ok) error("Не удалось удалить ${entry.name}")
+                            if (!ok) error(com.deck.terminal.data.tr("Не удалось удалить ${entry.name}", "Failed to delete ${entry.name}"))
                         }
                     }
                     result.onSuccess {
                         statusBanner = null
                         refreshTick++
                     }.onFailure { err ->
-                        statusBanner = err.message ?: "Ошибка удаления"
+                        statusBanner = err.message ?: com.deck.terminal.data.tr("Ошибка удаления", "Delete failed")
                     }
                 }
             }

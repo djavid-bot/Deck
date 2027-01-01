@@ -30,6 +30,7 @@ import com.deck.terminal.data.FileClipboardItem
 import com.deck.terminal.data.FileEntry
 import com.deck.terminal.data.formatFileSize
 import com.deck.terminal.data.formatShortDate
+import com.deck.terminal.data.tr
 import com.deck.terminal.ui.theme.DeckColors
 import java.util.Locale
 
@@ -55,7 +56,7 @@ internal fun ParentDirRow(onClick: () -> Unit) {
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(
-            text = "Уровень выше",
+            text = tr("Уровень выше", "Up one level"),
             color = DeckColors.Muted,
             fontFamily = FontFamily.SansSerif,
             fontSize = 13.sp
@@ -74,9 +75,9 @@ internal fun FileClipboardBanner(
     val shape = RoundedCornerShape(10.dp)
     val badge = if (item.op == ClipboardOp.COPY) "COPY" else "MOVE"
     val hint = if (item.op == ClipboardOp.COPY) {
-        "Перейди в нужную папку и нажми «Вставить»"
+        tr("Перейди в нужную папку и нажми «Вставить»", "Open target folder and tap Paste")
     } else {
-        "Будет перемещено в открытую папку"
+        tr("Будет перемещено в открытую папку", "Will be moved to the current folder")
     }
 
     Column(
@@ -89,10 +90,7 @@ internal fun FileClipboardBanner(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(5.dp))
@@ -135,10 +133,7 @@ internal fun FileClipboardBanner(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -149,7 +144,7 @@ internal fun FileClipboardBanner(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (busy) "Выполняется..." else "Вставить сюда",
+                    text = if (busy) tr("Выполняется...", "Working...") else tr("Вставить сюда", "Paste here"),
                     color = if (busy) DeckColors.Muted else DeckColors.OnAccent,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -168,7 +163,7 @@ internal fun FileClipboardBanner(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Отмена",
+                    text = tr("Отмена", "Cancel"),
                     color = DeckColors.Foreground,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Medium,
@@ -205,10 +200,11 @@ internal fun FileEntryRow(
                 .ifBlank { if (entry.isExecutable) "EXEC" else "FILE" }
         }
     }
-    val metaText = remember(entry.isDirectory, entry.sizeBytes, entry.lastModified, entry.isExecutable) {
+    val folderLabel = tr("Папка", "Folder")
+    val metaText = remember(entry.isDirectory, entry.sizeBytes, entry.lastModified, entry.isExecutable, folderLabel) {
         val date = formatShortDate(entry.lastModified)
         when {
-            entry.isDirectory -> "Папка · $date"
+            entry.isDirectory -> "$folderLabel · $date"
             entry.isExecutable -> "${formatFileSize(entry.sizeBytes)} · $date · +x"
             else -> "${formatFileSize(entry.sizeBytes)} · $date"
         }
@@ -224,17 +220,12 @@ internal fun FileEntryRow(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
                     .width(42.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(
-                        if (entry.isDirectory || entry.isExecutable) DeckColors.SurfacePressed else DeckColors.SurfaceElevated
-                    )
+                    .background(if (entry.isDirectory || entry.isExecutable) DeckColors.SurfacePressed else DeckColors.SurfaceElevated)
                     .border(
                         width = 1.dp,
                         color = if (entry.isDirectory || entry.isExecutable) DeckColors.BorderStrong else DeckColors.Border,
@@ -301,33 +292,16 @@ internal fun FileEntryRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (onRun != null) {
-                FileActionChip(label = "▶ Запуск", highlighted = true, onClick = onRun)
-            }
-            if (onExtract != null) {
-                FileActionChip(label = "Распак.", highlighted = true, onClick = onExtract)
-            }
-            if (onCopy != null) {
-                FileActionChip(label = "Копир.", highlighted = false, onClick = onCopy)
-            }
-            if (onMove != null) {
-                FileActionChip(label = "Перем.", highlighted = false, onClick = onMove)
-            }
-            if (onZip != null) {
-                FileActionChip(label = "В .zip", highlighted = false, onClick = onZip)
-            }
+            if (onRun != null) FileActionChip(label = tr("▶ Запуск", "▶ Run"), highlighted = true, onClick = onRun)
+            if (onExtract != null) FileActionChip(label = tr("Распак.", "Extract"), highlighted = true, onClick = onExtract)
+            if (onCopy != null) FileActionChip(label = tr("Копир.", "Copy"), highlighted = false, onClick = onCopy)
+            if (onMove != null) FileActionChip(label = tr("Перем.", "Move"), highlighted = false, onClick = onMove)
+            if (onZip != null) FileActionChip(label = tr("В .zip", "Zip"), highlighted = false, onClick = onZip)
             if (onToggleExecutable != null) {
-                FileActionChip(
-                    label = "+x",
-                    highlighted = entry.isExecutable,
-                    monospace = true,
-                    onClick = onToggleExecutable
-                )
+                FileActionChip(label = "+x", highlighted = entry.isExecutable, monospace = true, onClick = onToggleExecutable)
             }
-            if (onShare != null) {
-                FileActionChip(label = "Поделиться", highlighted = false, onClick = onShare)
-            }
-            FileActionChip(label = "Имя", highlighted = false, onClick = onRename)
+            if (onShare != null) FileActionChip(label = tr("Поделиться", "Share"), highlighted = false, onClick = onShare)
+            FileActionChip(label = tr("Имя", "Rename"), highlighted = false, onClick = onRename)
         }
     }
 }
@@ -344,11 +318,7 @@ private fun FileActionChip(
         modifier = Modifier
             .clip(shape)
             .background(if (highlighted) DeckColors.Accent else DeckColors.SurfaceElevated)
-            .border(
-                width = 1.dp,
-                color = if (highlighted) DeckColors.Accent else DeckColors.Border,
-                shape = shape
-            )
+            .border(width = 1.dp, color = if (highlighted) DeckColors.Accent else DeckColors.Border, shape = shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center

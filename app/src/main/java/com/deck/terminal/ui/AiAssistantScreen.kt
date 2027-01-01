@@ -772,3 +772,309 @@ private fun AiMessageCard(
         }
     }
 }
+
+        if (!showConfig) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(DeckColors.Accent)
+                        .clickable(enabled = !isThinking, onClick = ::analyzeTerminalError)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(text = tr("⚡ Разобрать ошибку", "⚡ Debug error"), color = DeckColors.OnAccent, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1)
+                }
+
+                QuickPathChip(
+                    label = if (attachTerminalContext) tr("Контекст терминала: вкл", "Terminal context: on") else tr("+ Контекст терминала", "+ Terminal context"),
+                    selected = attachTerminalContext,
+                    onClick = { attachTerminalContext = !attachTerminalContext }
+                )
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(DeckColors.Border))
+
+        if (!statusBanner.isNullOrBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().background(DeckColors.SurfaceElevated).padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = statusBanner.orEmpty(), color = DeckColors.Foreground, fontFamily = FontFamily.SansSerif, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(text = "×", color = DeckColors.Muted, fontFamily = FontFamily.Monospace, fontSize = 16.sp, modifier = Modifier.clickable { statusBanner = null }.padding(horizontal = 6.dp))
+            }
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(DeckColors.Border))
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                showConfig -> {
+                    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
+                        AiConfigCard(
+                            config = config,
+                            showKeyText = showKeyText,
+                            onToggleShowKey = { showKeyText = !showKeyText },
+                            onChange = ::saveConfig,
+                            onDone = { showConfig = false }
+                        )
+                    }
+                }
+
+                messages.isEmpty() -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(text = tr("Спроси задачу — получи готовую команду", "Describe a task — get a ready shell command"), color = DeckColors.Foreground, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                        Text(text = tr("Или нажми «⚡ Разобрать ошибку», чтобы починить последний вывод", "Or tap \"⚡ Debug error\" to fix the latest output"), color = DeckColors.Muted, fontFamily = FontFamily.SansSerif, fontSize = 12.sp)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        quickPrompts().forEach { sample ->
+                            val shape = RoundedCornerShape(9.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(shape)
+                                    .background(DeckColors.Surface)
+                                    .border(1.dp, DeckColors.Border, shape)
+                                    .clickable(enabled = !isThinking) { submitQuestion(sample, sample) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Text(text = sample, color = DeckColors.Foreground, fontFamily = FontFamily.SansSerif, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize().background(DeckColors.Background),
+                        contentPadding = PaddingValues(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(messages, key = { it.id }) { msg ->
+                            AiMessageCard(
+                                message = msg,
+                                onRun = { cmd -> onRunCommand(cmd, true) },
+                                onInsert = { cmd -> onRunCommand(cmd, false) },
+                                onCopy = ::copyText
+                            )
+                        }
+                        if (isThinking) {
+                            item(key = "thinking") {
+                                Text(text = tr("Думаю...", "Thinking..."), color = DeckColors.Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(DeckColors.Border))
+
+        Row(
+            modifier = Modifier.fillMaxWidth().background(DeckColors.Surface).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(DeckColors.Background)
+                    .border(1.dp, DeckColors.BorderStrong, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                BasicTextField(
+                    value = promptInput,
+                    onValueChange = { promptInput = it },
+                    maxLines = 4,
+                    enabled = !isThinking,
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused && showConfig) showConfig = false },
+                    textStyle = TextStyle(color = DeckColors.Foreground, fontFamily = FontFamily.SansSerif, fontSize = 13.sp),
+                    cursorBrush = SolidColor(DeckColors.Accent),
+                    decorationBox = { inner ->
+                        if (promptInput.isEmpty()) {
+                            Text(text = tr("Опиши задачу для терминала...", "Describe a terminal task..."), color = DeckColors.Muted, fontFamily = FontFamily.SansSerif, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        inner()
+                    }
+                )
+            }
+
+            val canSend = !isThinking && promptInput.isNotBlank()
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (canSend) DeckColors.Accent else DeckColors.SurfaceElevated)
+                    .clickable(enabled = canSend) {
+                        val rawQuestion = promptInput.trim()
+                        promptInput = ""
+                        if (attachTerminalContext) {
+                            scope.launch {
+                                val tail = withContext(Dispatchers.IO) { readRecentTerminalTail(35) }
+                                val full = if (tail.isNotBlank()) {
+                                    "$rawQuestion\n\n${tr("Текущий вывод терминала:", "Current terminal output:")}\n```text\n$tail\n```"
+                                } else {
+                                    rawQuestion
+                                }
+                                submitQuestion(rawQuestion, full)
+                            }
+                        } else {
+                            submitQuestion(rawQuestion, rawQuestion)
+                        }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "→", color = if (canSend) DeckColors.OnAccent else DeckColors.Muted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiConfigCard(
+    config: AiConfig,
+    showKeyText: Boolean,
+    onToggleShowKey: () -> Unit,
+    onChange: (AiConfig) -> Unit,
+    onDone: () -> Unit
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(shape).background(DeckColors.Surface).border(1.dp, DeckColors.BorderStrong, shape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AiProvider.entries.forEach { p ->
+                QuickPathChip(
+                    label = p.label,
+                    selected = config.provider == p,
+                    onClick = { onChange(config.copy(providerId = p.id, model = p.defaultModel, baseUrl = p.defaultBaseUrl)) }
+                )
+            }
+        }
+
+        AiCompactInput(
+            label = if (config.provider.requiresKey) "API Key (${config.provider.label})" else tr("API Key (необязательно для Ollama)", "API Key (optional for Ollama)"),
+            value = config.apiKey,
+            onValueChange = { onChange(config.copy(apiKey = it)) },
+            secret = !showKeyText,
+            trailingLabel = if (showKeyText) tr("Скрыть", "Hide") else tr("Показ.", "Show"),
+            onTrailingClick = onToggleShowKey
+        )
+
+        AiCompactInput(label = tr("Модель", "Model"), value = config.model, onValueChange = { onChange(config.copy(model = it)) })
+        AiCompactInput(label = "Base URL", value = config.baseUrl, onValueChange = { onChange(config.copy(baseUrl = it)) })
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.End)
+                .clip(RoundedCornerShape(7.dp))
+                .background(DeckColors.Accent)
+                .clickable(onClick = onDone)
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+        ) {
+            Text(text = tr("Готово", "Done"), color = DeckColors.OnAccent, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun AiCompactInput(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    secret: Boolean = false,
+    trailingLabel: String? = null,
+    onTrailingClick: (() -> Unit)? = null
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(text = label, color = DeckColors.Muted, fontFamily = FontFamily.SansSerif, fontSize = 11.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(DeckColors.Background).border(1.dp, DeckColors.Border, RoundedCornerShape(7.dp)).padding(horizontal = 9.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+                modifier = Modifier.weight(1f),
+                textStyle = TextStyle(color = DeckColors.Foreground, fontFamily = FontFamily.Monospace, fontSize = 12.sp),
+                cursorBrush = SolidColor(DeckColors.Accent)
+            )
+            if (trailingLabel != null && onTrailingClick != null) {
+                Text(text = trailingLabel, color = DeckColors.Muted, fontFamily = FontFamily.SansSerif, fontSize = 11.sp, modifier = Modifier.clickable(onClick = onTrailingClick).padding(start = 8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiMessageCard(
+    message: AiChatMessage,
+    onRun: (String) -> Unit,
+    onInsert: (String) -> Unit,
+    onCopy: (String) -> Unit
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val bg = if (message.isUser) DeckColors.SurfaceElevated else DeckColors.Surface
+    val border = if (message.isError) DeckColors.Error else DeckColors.Border
+
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(shape).background(bg).border(1.dp, border, shape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = if (message.isUser) tr("ВЫ", "YOU") else if (message.isError) tr("ОШИБКА", "ERROR") else "AI",
+            color = if (message.isError) DeckColors.Error else DeckColors.Muted,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp
+        )
+
+        Text(
+            text = message.text,
+            color = if (message.isError) DeckColors.Error else DeckColors.Foreground,
+            fontFamily = FontFamily.SansSerif,
+            fontSize = 13.sp,
+            lineHeight = 19.sp
+        )
+
+        message.commands.forEach { cmd ->
+            Column(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(DeckColors.Background).border(1.dp, DeckColors.BorderStrong, RoundedCornerShape(8.dp)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(text = cmd, color = DeckColors.Accent, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(DeckColors.Accent).clickable { onRun(cmd) }.padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(text = tr("▶ Выполнить", "▶ Run"), color = DeckColors.OnAccent, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                    }
+                    Box(
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(DeckColors.SurfaceElevated).border(1.dp, DeckColors.Border, RoundedCornerShape(6.dp)).clickable { onInsert(cmd) }.padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Text(text = tr("Вставить", "Insert"), color = DeckColors.Foreground, fontFamily = FontFamily.SansSerif, fontSize = 11.sp)
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(DeckColors.SurfaceElevated).border(1.dp, DeckColors.Border, RoundedCornerShape(6.dp)).clickable { onCopy(cmd) }.padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Text(text = tr("Коп.", "Copy"), color = DeckColors.Muted, fontFamily = FontFamily.SansSerif, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
+}

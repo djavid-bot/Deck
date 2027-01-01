@@ -122,7 +122,7 @@ fun CommandsScreen(
                     .padding(end = 12.dp)
             ) {
                 Text(
-                    text = "Команды",
+                    text = com.deck.terminal.data.tr("Команды", "Commands"),
                     color = DeckColors.Foreground,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -130,7 +130,7 @@ fun CommandsScreen(
                     maxLines = 1
                 )
                 Text(
-                    text = "Нажми для запуска в терминале",
+                    text = com.deck.terminal.data.tr("Нажми для запуска в терминале", "Tap to run in terminal"),
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.SansSerif,
                     fontSize = 12.sp,
@@ -192,7 +192,7 @@ fun CommandsScreen(
                     .padding(horizontal = 14.dp, vertical = 9.dp)
             ) {
                 Text(
-                    text = "+ Новая",
+                    text = com.deck.terminal.data.tr("+ Новая", "+ New"),
                     color = DeckColors.OnAccent,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -226,7 +226,7 @@ fun CommandsScreen(
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        text = category,
+                        text = CommandCategories.displayLabel(category),
                         color = if (isSelected) DeckColors.OnAccent else DeckColors.Muted,
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
@@ -255,14 +255,14 @@ fun CommandsScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "В этой категории пусто",
+                        text = com.deck.terminal.data.tr("В этой категории пусто", "No commands here"),
                         color = DeckColors.Foreground,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Добавь команду кнопкой «+ Новая»",
+                        text = com.deck.terminal.data.tr("Добавь команду кнопкой «+ Новая»", "Add a command with + New"),
                         color = DeckColors.Muted,
                         fontSize = 13.sp
                     )
@@ -388,7 +388,7 @@ private fun CommandCard(
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = if (macro.autoExecute) "ENTER" else "ВСТАВКА",
+                    text = if (macro.autoExecute) "ENTER" else com.deck.terminal.data.tr("ВСТАВКА", "INSERT"),
                     color = if (macro.autoExecute) DeckColors.Foreground else DeckColors.Muted,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
@@ -407,7 +407,7 @@ private fun CommandCard(
                     .padding(horizontal = 6.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "Изм",
+                    text = com.deck.terminal.data.tr("Изм", "Edit"),
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.SansSerif,
                     fontSize = 12.sp,
@@ -490,7 +490,7 @@ private fun CommandEditorDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (initial == null) "Новая команда" else "Редактировать команду",
+                text = if (initial == null) com.deck.terminal.data.tr("Новая команда", "New command") else com.deck.terminal.data.tr("Редактировать команду", "Edit command"),
                 color = DeckColors.Foreground,
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.SemiBold,
@@ -502,7 +502,7 @@ private fun CommandEditorDialog(
                 onValueChange = { title = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("Название (например, Сборка APK)", fontSize = 13.sp) },
+                placeholder = { Text(com.deck.terminal.data.tr("Название (например, Сборка APK)", "Title (e.g. Build APK)"), fontSize = 13.sp) },
                 textStyle = TextStyle(
                     fontFamily = FontFamily.SansSerif,
                     fontSize = 14.sp
@@ -517,7 +517,7 @@ private fun CommandEditorDialog(
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
                 maxLines = 4,
-                placeholder = { Text("Команда (например, git status)", fontSize = 13.sp) },
+                placeholder = { Text(com.deck.terminal.data.tr("Команда (например, git status)", "Command (e.g. git status)"), fontSize = 13.sp) },
                 textStyle = TextStyle(
                     fontFamily = FontFamily.Monospace,
                     fontSize = 13.sp
@@ -548,7 +548,7 @@ private fun CommandEditorDialog(
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = item,
+                            text = CommandCategories.displayLabel(item),
                             color = if (isSelected) DeckColors.OnAccent else DeckColors.Muted,
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
@@ -567,13 +567,13 @@ private fun CommandEditorDialog(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Выполнять сразу (Enter)",
+                        text = com.deck.terminal.data.tr("Выполнять сразу (Enter)", "Run immediately (Enter)"),
                         color = DeckColors.Foreground,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text = if (autoExecute) "Запустится сразу после нажатия" else "Только вставит текст в строку",
+                        text = if (autoExecute) com.deck.terminal.data.tr("Запустится сразу после нажатия", "Runs immediately when tapped") else com.deck.terminal.data.tr("Только вставит текст в строку", "Only inserts text into prompt"),
                         color = DeckColors.Muted,
                         fontSize = 11.sp
                     )
@@ -598,7 +598,7 @@ private fun CommandEditorDialog(
             ) {
                 TextButton(onClick = onDismiss) {
                     Text(
-                        text = "Отмена",
+                        text = com.deck.terminal.data.tr("Отмена", "Cancel"),
                         color = DeckColors.Muted,
                         fontSize = 13.sp
                     )
@@ -620,7 +620,7 @@ private fun CommandEditorDialog(
                     )
                 ) {
                     Text(
-                        text = "Сохранить",
+                        text = com.deck.terminal.data.tr("Сохранить", "Save"),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -647,13 +647,13 @@ private fun DeleteCommandDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Удалить команду?",
+                text = com.deck.terminal.data.tr("Удалить команду?", "Delete command?"),
                 color = DeckColors.Foreground,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp
             )
             Text(
-                text = "«${macro.title}» будет удалена из списка.",
+                text = com.deck.terminal.data.tr("«${macro.title}» будет удалена из списка.", "${macro.title} will be removed."),
                 color = DeckColors.Muted,
                 fontSize = 13.sp
             )
@@ -662,7 +662,7 @@ private fun DeleteCommandDialog(
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text("Отмена", color = DeckColors.Muted, fontSize = 13.sp)
+                    Text(com.deck.terminal.data.tr("Отмена", "Cancel"), color = DeckColors.Muted, fontSize = 13.sp)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -673,7 +673,7 @@ private fun DeleteCommandDialog(
                         contentColor = DeckColors.OnAccent
                     )
                 ) {
-                    Text("Удалить", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(com.deck.terminal.data.tr("Удалить", "Delete"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

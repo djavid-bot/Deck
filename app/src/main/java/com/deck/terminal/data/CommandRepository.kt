@@ -14,6 +14,15 @@ object CommandCategories {
 
     val editable = listOf(GIT, PACKAGES, FILES, SYSTEM)
     val filters = listOf(ALL, GIT, PACKAGES, FILES, SYSTEM)
+
+    fun displayLabel(category: String): String = when (category) {
+        ALL -> tr("Все", "All")
+        GIT -> "Git"
+        PACKAGES -> tr("Пакеты", "Packages")
+        FILES -> tr("Файлы", "Files")
+        SYSTEM -> tr("Система", "System")
+        else -> category
+    }
 }
 
 data class CommandMacro(
@@ -37,7 +46,7 @@ class CommandRepository(context: Context) {
         }
         return try {
             val array = JSONArray(raw)
-            buildList(array.length()) {
+            buildList<CommandMacro>(array.length()) {
                 for (i in 0 until array.length()) {
                     val item = array.optJSONObject(i) ?: continue
                     val title = item.optString("title").trim()
@@ -78,115 +87,23 @@ class CommandRepository(context: Context) {
     }
 
     private fun defaultCommands(): List<CommandMacro> = listOf(
-        // Git
-        CommandMacro(
-            title = "Статус Git",
-            command = "git status",
-            autoExecute = true,
-            category = CommandCategories.GIT
-        ),
-        CommandMacro(
-            title = "Изменения (diff)",
-            command = "git --no-pager diff",
-            autoExecute = true,
-            category = CommandCategories.GIT
-        ),
-        CommandMacro(
-            title = "История коммитов",
-            command = "git log --oneline -n 10",
-            autoExecute = true,
-            category = CommandCategories.GIT
-        ),
-        CommandMacro(
-            title = "Скачать ветку (pull)",
-            command = "git pull",
-            autoExecute = true,
-            category = CommandCategories.GIT
-        ),
-        CommandMacro(
-            title = "Быстрый push",
-            command = "git add . && git commit -m \"update\" && git push",
-            autoExecute = false,
-            category = CommandCategories.GIT
-        ),
-
-        // Пакеты
-        CommandMacro(
-            title = "Обновить пакеты",
-            command = "apt update && apt upgrade -y",
-            autoExecute = true,
-            category = CommandCategories.PACKAGES
-        ),
-        CommandMacro(
-            title = "Установить пакет",
-            command = "apt install -y ",
-            autoExecute = false,
-            category = CommandCategories.PACKAGES
-        ),
-        CommandMacro(
-            title = "Поиск пакета",
-            command = "apt search ",
-            autoExecute = false,
-            category = CommandCategories.PACKAGES
-        ),
-        CommandMacro(
-            title = "Удалить пакет",
-            command = "apt remove -y ",
-            autoExecute = false,
-            category = CommandCategories.PACKAGES
-        ),
-
-        // Файлы
-        CommandMacro(
-            title = "Список файлов",
-            command = "ls -la",
-            autoExecute = true,
-            category = CommandCategories.FILES
-        ),
-        CommandMacro(
-            title = "Дерево каталога",
-            command = "tree -L 2",
-            autoExecute = true,
-            category = CommandCategories.FILES
-        ),
-        CommandMacro(
-            title = "Размер папок",
-            command = "du -sh * | sort -hr",
-            autoExecute = true,
-            category = CommandCategories.FILES
-        ),
-        CommandMacro(
-            title = "Поиск файла",
-            command = "find . -maxdepth 4 -iname ",
-            autoExecute = false,
-            category = CommandCategories.FILES
-        ),
-
-        // Система
-        CommandMacro(
-            title = "Очистить экран",
-            command = "clear",
-            autoExecute = true,
-            category = CommandCategories.SYSTEM
-        ),
-        CommandMacro(
-            title = "Свободное место",
-            command = "df -h",
-            autoExecute = true,
-            category = CommandCategories.SYSTEM
-        ),
-        CommandMacro(
-            title = "Активные процессы",
-            command = "ps -ef",
-            autoExecute = true,
-            category = CommandCategories.SYSTEM
-        ),
-        CommandMacro(
-            title = "Внешний IP",
-            command = "curl -s ifconfig.me; echo",
-            autoExecute = true,
-            category = CommandCategories.SYSTEM
-        )
+        CommandMacro(title = tr("Статус Git", "Git status"), command = "git status", autoExecute = true, category = CommandCategories.GIT),
+        CommandMacro(title = tr("Изменения (diff)", "Changes (diff)"), command = "git --no-pager diff", autoExecute = true, category = CommandCategories.GIT),
+        CommandMacro(title = tr("История коммитов", "Commit log"), command = "git log --oneline -n 10", autoExecute = true, category = CommandCategories.GIT),
+        CommandMacro(title = tr("Скачать ветку (pull)", "Pull branch"), command = "git pull", autoExecute = true, category = CommandCategories.GIT),
+        CommandMacro(title = tr("Быстрый push", "Quick push"), command = "git add . && git commit -m \"update\" && git push", autoExecute = false, category = CommandCategories.GIT),
+        CommandMacro(title = tr("Обновить пакеты", "Upgrade packages"), command = "apt update && apt upgrade -y", autoExecute = true, category = CommandCategories.PACKAGES),
+        CommandMacro(title = tr("Установить пакет", "Install package"), command = "apt install -y ", autoExecute = false, category = CommandCategories.PACKAGES),
+        CommandMacro(title = tr("Поиск пакета", "Search package"), command = "apt search ", autoExecute = false, category = CommandCategories.PACKAGES),
+        CommandMacro(title = tr("Удалить пакет", "Remove package"), command = "apt remove -y ", autoExecute = false, category = CommandCategories.PACKAGES),
+        CommandMacro(title = tr("Список файлов", "List files"), command = "ls -la", autoExecute = true, category = CommandCategories.FILES),
+        CommandMacro(title = tr("Дерево каталога", "Directory tree"), command = "tree -L 2", autoExecute = true, category = CommandCategories.FILES),
+        CommandMacro(title = tr("Размер папок", "Folder sizes"), command = "du -sh * | sort -hr", autoExecute = true, category = CommandCategories.FILES),
+        CommandMacro(title = tr("Поиск файла", "Find file"), command = "find . -maxdepth 4 -iname ", autoExecute = false, category = CommandCategories.FILES),
+        CommandMacro(title = tr("Очистить экран", "Clear screen"), command = "clear", autoExecute = true, category = CommandCategories.SYSTEM),
+        CommandMacro(title = tr("Свободное место", "Disk space"), command = "df -h", autoExecute = true, category = CommandCategories.SYSTEM),
+        CommandMacro(title = tr("Активные процессы", "Active processes"), command = "ps -ef", autoExecute = true, category = CommandCategories.SYSTEM),
+        CommandMacro(title = tr("Внешний IP", "External IP"), command = "curl -s ifconfig.me; echo", autoExecute = true, category = CommandCategories.SYSTEM)
     )
 
     companion object {

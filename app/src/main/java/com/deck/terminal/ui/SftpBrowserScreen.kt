@@ -139,7 +139,7 @@ internal fun SftpBrowserScreen(
                 currentPath = startDir
                 refreshTick++
             }.onFailure { err ->
-                connectError = err.message ?: "Не удалось подключиться по SFTP"
+                connectError = err.message ?: com.deck.terminal.data.tr("Не удалось подключиться по SFTP", "SFTP connection failed")
             }
         }
     }
@@ -158,7 +158,7 @@ internal fun SftpBrowserScreen(
         res.onSuccess { list ->
             entries = list
         }.onFailure { err ->
-            statusBanner = err.message ?: "Ошибка чтения папки"
+            statusBanner = err.message ?: com.deck.terminal.data.tr("Ошибка чтения папки", "Failed to list directory")
         }
     }
 
@@ -175,7 +175,7 @@ internal fun SftpBrowserScreen(
                 editorText = text
                 originalText = text
             }.onFailure { err ->
-                statusBanner = err.message ?: "Не удалось открыть файл"
+                statusBanner = err.message ?: com.deck.terminal.data.tr("Не удалось открыть файл", "Failed to open file")
             }
         }
     }
@@ -183,7 +183,7 @@ internal fun SftpBrowserScreen(
     fun saveRemoteFile(closeAfterSave: Boolean = false) {
         val active = sftpSession ?: return
         val target = editingEntry ?: return
-        editorStatus = "Загрузка на сервер..."
+        editorStatus = com.deck.terminal.data.tr("Загрузка на сервер...", "Uploading to server...")
         scope.launch {
             val res = withContext(Dispatchers.IO) { active.writeTextFile(target.fullPath, editorText) }
             res.onSuccess {
@@ -193,10 +193,10 @@ internal fun SftpBrowserScreen(
                     editingEntry = null
                     editorStatus = null
                 } else {
-                    editorStatus = "Сохранено на сервер"
+                    editorStatus = com.deck.terminal.data.tr("Сохранено на сервер", "Saved to server")
                 }
             }.onFailure { err ->
-                editorStatus = "Ошибка: ${err.message ?: "нет доступа"}"
+                editorStatus = com.deck.terminal.data.tr("Ошибка: ${err.message ?: "нет доступа"}", "Error: ${err.message ?: "access denied"}")
             }
         }
     }
@@ -320,7 +320,7 @@ internal fun SftpBrowserScreen(
                             .padding(horizontal = 11.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            text = "+ Создать",
+                            text = com.deck.terminal.data.tr("+ Создать", "+ New"),
                             color = DeckColors.OnAccent,
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.SemiBold,
@@ -358,12 +358,12 @@ internal fun SftpBrowserScreen(
                         onClick = { currentPath = "/var/log"; statusBanner = null }
                     )
                     QuickPathChip(
-                        label = if (showHidden) "Скрытые: вкл" else "Скрытые: выкл",
+                        label = if (showHidden) com.deck.terminal.data.tr("Скрытые: вкл", "Hidden: on") else com.deck.terminal.data.tr("Скрытые: выкл", "Hidden: off"),
                         selected = showHidden,
                         onClick = { showHidden = !showHidden }
                     )
                     QuickPathChip(
-                        label = "Обновить",
+                        label = com.deck.terminal.data.tr("Обновить", "Refresh"),
                         selected = false,
                         onClick = { statusBanner = null; refreshTick++ }
                     )
@@ -417,7 +417,7 @@ internal fun SftpBrowserScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Чтение каталога...",
+                            text = com.deck.terminal.data.tr("Чтение каталога...", "Reading directory..."),
                             color = DeckColors.Muted,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 13.sp
@@ -449,7 +449,7 @@ internal fun SftpBrowserScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "Папка пуста",
+                                        text = com.deck.terminal.data.tr("Папка пуста", "Folder is empty"),
                                         color = DeckColors.Muted,
                                         fontSize = 14.sp
                                     )
@@ -505,10 +505,10 @@ internal fun SftpBrowserScreen(
                         if (isFolder) active.createDirectory(newPath) else active.createEmptyFile(newPath)
                     }
                     res.onSuccess {
-                        statusBanner = if (isFolder) "Создана папка: $name" else "Создан файл: $name"
+                        statusBanner = if (isFolder) com.deck.terminal.data.tr("Создана папка: $name", "Folder created: $name") else com.deck.terminal.data.tr("Создан файл: $name", "File created: $name")
                         refreshTick++
                     }.onFailure { err ->
-                        statusBanner = err.message ?: "Ошибка создания"
+                        statusBanner = err.message ?: com.deck.terminal.data.tr("Ошибка создания", "Creation failed")
                     }
                 }
             }
@@ -527,10 +527,10 @@ internal fun SftpBrowserScreen(
                 scope.launch {
                     val res = withContext(Dispatchers.IO) { active.rename(target.fullPath, newPath) }
                     res.onSuccess {
-                        statusBanner = "Переименовано в $newName"
+                        statusBanner = com.deck.terminal.data.tr("Переименовано в $newName", "Renamed to $newName")
                         refreshTick++
                     }.onFailure { err ->
-                        statusBanner = err.message ?: "Ошибка переименования"
+                        statusBanner = err.message ?: com.deck.terminal.data.tr("Ошибка переименования", "Rename failed")
                     }
                 }
             }
@@ -547,10 +547,10 @@ internal fun SftpBrowserScreen(
                 scope.launch {
                     val res = withContext(Dispatchers.IO) { active.delete(target) }
                     res.onSuccess {
-                        statusBanner = "Удалено: ${target.name}"
+                        statusBanner = com.deck.terminal.data.tr("Удалено: ${target.name}", "Deleted: ${target.name}")
                         refreshTick++
                     }.onFailure { err ->
-                        statusBanner = err.message ?: "Ошибка удаления"
+                        statusBanner = err.message ?: com.deck.terminal.data.tr("Ошибка удаления", "Delete failed")
                     }
                 }
             }
@@ -626,11 +626,11 @@ private fun SftpConnectView(
         ) {
             Text(
                 text = if (isConnecting) {
-                    "Подключение к серверу..."
+                    com.deck.terminal.data.tr("Подключение к серверу...", "Connecting to server...")
                 } else if (hasKey) {
-                    "Введи пароль сервера или passphrase от SSH-ключа"
+                    com.deck.terminal.data.tr("Введи пароль сервера или passphrase от SSH-ключа", "Enter server password or SSH key passphrase")
                 } else {
-                    "Введи пароль для SFTP-подключения"
+                    com.deck.terminal.data.tr("Введи пароль для SFTP-подключения", "Enter password for SFTP connection")
                 },
                 color = DeckColors.Foreground,
                 fontFamily = FontFamily.SansSerif,
@@ -662,7 +662,7 @@ private fun SftpConnectView(
                     decorationBox = { inner ->
                         if (password.isEmpty()) {
                             Text(
-                                text = "Пароль (или оставь пустым для ключа)...",
+                                text = com.deck.terminal.data.tr("Пароль (или оставь пустым для ключа)...", "Password (or leave empty for key)..."),
                                 color = DeckColors.Muted,
                                 fontFamily = FontFamily.SansSerif,
                                 fontSize = 12.sp
@@ -672,7 +672,7 @@ private fun SftpConnectView(
                     }
                 )
                 Text(
-                    text = if (showPassword) "Скрыть" else "Показ.",
+                    text = if (showPassword) com.deck.terminal.data.tr("Скрыть", "Hide") else com.deck.terminal.data.tr("Показ.", "Show"),
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.SansSerif,
                     fontSize = 11.sp,
@@ -701,7 +701,7 @@ private fun SftpConnectView(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (isConnecting) "Подключение..." else "Подключиться по SFTP",
+                    text = if (isConnecting) com.deck.terminal.data.tr("Подключение...", "Connecting...") else com.deck.terminal.data.tr("Подключиться по SFTP", "Connect via SFTP"),
                     color = if (isConnecting) DeckColors.Muted else DeckColors.OnAccent,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -731,7 +731,7 @@ private fun RemoteFileRow(
         val date = formatShortDate(entry.modifiedMillis)
         val perm = entry.permissionsText.take(10)
         if (entry.isDirectory) {
-            "Папка · $perm"
+            com.deck.terminal.data.tr("Папка · $perm", "Folder · $perm")
         } else {
             "${formatFileSize(entry.sizeBytes)} · $date · $perm"
         }
@@ -801,7 +801,7 @@ private fun RemoteFileRow(
                 .padding(horizontal = 6.dp, vertical = 4.dp)
         ) {
             Text(
-                text = "Имя",
+                text = com.deck.terminal.data.tr("Имя", "Rename"),
                 color = DeckColors.Muted,
                 fontFamily = FontFamily.SansSerif,
                 fontSize = 12.sp
@@ -841,13 +841,13 @@ private fun RemoteDeleteDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (entry.isDirectory) "Удалить папку на сервере?" else "Удалить файл на сервере?",
+                text = if (entry.isDirectory) com.deck.terminal.data.tr("Удалить папку на сервере?", "Delete remote folder?") else com.deck.terminal.data.tr("Удалить файл на сервере?", "Delete remote file?"),
                 color = DeckColors.Foreground,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp
             )
             Text(
-                text = "«${entry.fullPath}» будет удалён на удалённом сервере безвозвратно.",
+                text = com.deck.terminal.data.tr("«${entry.fullPath}» будет удалён на удалённом сервере безвозвратно.", "${entry.fullPath} will be permanently deleted on the remote server."),
                 color = DeckColors.Muted,
                 fontSize = 13.sp
             )
@@ -856,7 +856,7 @@ private fun RemoteDeleteDialog(
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text("Отмена", color = DeckColors.Muted, fontSize = 13.sp)
+                    Text(com.deck.terminal.data.tr("Отмена", "Cancel"), color = DeckColors.Muted, fontSize = 13.sp)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -867,7 +867,7 @@ private fun RemoteDeleteDialog(
                         contentColor = DeckColors.OnAccent
                     )
                 ) {
-                    Text("Удалить", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(com.deck.terminal.data.tr("Удалить", "Delete"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

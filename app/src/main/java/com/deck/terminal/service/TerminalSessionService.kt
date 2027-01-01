@@ -459,9 +459,9 @@ class TerminalSessionService : Service() {
 
         val count = sessions.size
         val contentText = when (count) {
-            0 -> "Окружение готово"
-            1 -> "1 активная сессия"
-            else -> "$count активных сессий"
+            0 -> com.deck.terminal.data.tr("Окружение готово", "Environment ready")
+            1 -> com.deck.terminal.data.tr("1 активная сессия", "1 active session")
+            else -> com.deck.terminal.data.tr("$count активных сессий", "$count active sessions")
         }
 
         return NotificationCompat.Builder(this, DeckApplication.SESSION_NOTIFICATION_CHANNEL_ID)
@@ -473,7 +473,7 @@ class TerminalSessionService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(openPendingIntent)
-            .addAction(0, "Завершить", exitPendingIntent)
+            .addAction(0, com.deck.terminal.data.tr("Завершить", "Exit"), exitPendingIntent)
             .build()
     }
 

@@ -37,11 +37,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.deck.terminal.data.AppLanguages
 import com.deck.terminal.data.CursorStyles
+import com.deck.terminal.data.DeckI18n
 import com.deck.terminal.data.DeckSettings
 import com.deck.terminal.data.defaultBackupFileName
 import com.deck.terminal.data.exportDeckBackup
 import com.deck.terminal.data.importDeckBackup
+import com.deck.terminal.data.tr
 import com.deck.terminal.ui.theme.DeckColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,10 +72,16 @@ fun SettingsScreen(
             val res = withContext(Dispatchers.IO) { exportDeckBackup(context, uri) }
             res.onSuccess { stats ->
                 backupIsError = false
-                backupStatus = "Бэкап сохранён · команд: ${stats.commandsCount}, SSH: ${stats.sshCount}"
+                backupStatus = tr(
+                    "Бэкап сохранён · команд: ${stats.commandsCount}, SSH:${stats.sshCount}",
+                    "Backup saved · commands: ${stats.commandsCount}, SSH:${stats.sshCount}"
+                )
             }.onFailure { err ->
                 backupIsError = true
-                backupStatus = "Ошибка экспорта: ${err.message ?: "нет доступа"}"
+                backupStatus = tr(
+                    "Ошибка экспорта: ${err.message ?: "нет доступа"}",
+                    "Export error: ${err.message ?: "access denied"}"
+                )
             }
         }
     }
@@ -86,13 +95,25 @@ fun SettingsScreen(
             res.onSuccess { restored ->
                 onUpdate(restored.settings)
                 backupIsError = false
-                backupStatus = "Восстановлено · команд: ${restored.commandsCount}, SSH: ${restored.sshCount}"
+                backupStatus = tr(
+                    "Восстановлено · команд: ${restored.commandsCount}, SSH:${restored.sshCount}",
+                    "Restored · commands: ${restored.commandsCount}, SSH:${restored.sshCount}"
+                )
             }.onFailure { err ->
                 backupIsError = true
-                backupStatus = "Ошибка импорта: ${err.message ?: "неверный файл"}"
+                backupStatus = tr(
+                    "Ошибка импорта: ${err.message ?: "неверный файл"}",
+                    "Import error: ${err.message ?: "invalid file"}"
+                )
             }
         }
     }
+
+    val languageOptions = listOf(
+        AppLanguages.AUTO to tr("Авто", "Auto"),
+        AppLanguages.RU to "Русский",
+        AppLanguages.EN to "English"
+    )
 
     Column(
         modifier = modifier
@@ -135,7 +156,7 @@ fun SettingsScreen(
                     .padding(start = 12.dp)
             ) {
                 Text(
-                    text = "Настройки",
+                    text = tr("Настройки", "Settings"),
                     color = DeckColors.Foreground,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.SemiBold,
@@ -143,7 +164,7 @@ fun SettingsScreen(
                     maxLines = 1
                 )
                 Text(
-                    text = "Терминал и управление",
+                    text = tr("Терминал и управление", "Terminal and controls"),
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.SansSerif,
                     fontSize = 12.sp,
@@ -170,8 +191,56 @@ fun SettingsScreen(
             TerminalPreviewCard(settings = settings)
 
             SettingsCard(
-                title = "Размер шрифта",
-                subtitle = "Также меняется щипком двумя пальцами в терминале"
+                title = tr("Язык интерфейса", "App language"),
+                subtitle = tr(
+                    "По умолчанию подстраивается под язык телефона (RU / EN)",
+                    "Follows system language by default (RU / EN)"
+                )
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    languageOptions.forEach { (langCode, label) ->
+                        val selected = settings.language == langCode
+                        val shape = RoundedCornerShape(7.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(shape)
+                                .background(if (selected) DeckColors.Accent else DeckColors.SurfaceElevated)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (selected) DeckColors.Accent else DeckColors.Border,
+                                    shape = shape
+                                )
+                                .clickable {
+                                    DeckI18n.applyMode(langCode)
+                                    onUpdate(settings.copy(language = langCode))
+                                }
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (selected) DeckColors.OnAccent else DeckColors.Muted,
+                                fontFamily = FontFamily.SansSerif,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+
+            SettingsCard(
+                title = tr("Размер шрифта", "Font size"),
+                subtitle = tr(
+                    "Также меняется щипком двумя пальцами в терминале",
+                    "Can also be pinched with two fingers in the terminal"
+                )
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -201,8 +270,11 @@ fun SettingsScreen(
             }
 
             SettingsCard(
-                title = "Стиль курсора",
-                subtitle = "Применяется сразу ко всем открытым сессиям"
+                title = tr("Стиль курсора", "Cursor style"),
+                subtitle = tr(
+                    "Применяется сразу ко всем открытым сессиям",
+                    "Applied immediately to all open sessions"
+                )
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -240,29 +312,41 @@ fun SettingsScreen(
             }
 
             SettingsToggleCard(
-                title = "Плавный ввод",
-                subtitle = "Скользящий курсор и мягкая печать/удаление букв",
+                title = tr("Плавный ввод", "Smooth typing"),
+                subtitle = tr(
+                    "Скользящий курсор и мягкая печать/удаление букв",
+                    "Gliding cursor with soft character typing and deletion"
+                ),
                 checked = settings.smoothInput,
                 onCheckedChange = { onUpdate(settings.copy(smoothInput = it)) }
             )
 
             SettingsToggleCard(
-                title = "Виброотклик клавиш",
-                subtitle = "Лёгкая отдача при нажатии ESC, TAB, CTRL и стрелок",
+                title = tr("Виброотклик клавиш", "Extra keys haptics"),
+                subtitle = tr(
+                    "Лёгкая отдача при нажатии ESC, TAB, CTRL и стрелок",
+                    "Subtle vibration when tapping ESC, TAB, CTRL and arrows"
+                ),
                 checked = settings.hapticExtraKeys,
                 onCheckedChange = { onUpdate(settings.copy(hapticExtraKeys = it)) }
             )
 
             SettingsToggleCard(
-                title = "Не гасить экран",
-                subtitle = "Экран остаётся включённым, пока открыт терминал",
+                title = tr("Не гасить экран", "Keep screen on"),
+                subtitle = tr(
+                    "Экран остаётся включённым, пока открыт терминал",
+                    "Prevents display sleep while the terminal is open"
+                ),
                 checked = settings.keepScreenOn,
                 onCheckedChange = { onUpdate(settings.copy(keepScreenOn = it)) }
             )
 
             SettingsCard(
-                title = "Резервная копия",
-                subtitle = "Настройки, библиотека команд и SSH-профили в одном JSON"
+                title = tr("Резервная копия", "Backup"),
+                subtitle = tr(
+                    "Настройки, библиотека команд и SSH-профили в одном JSON",
+                    "Settings, command macros and SSH profiles in one JSON file"
+                )
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -279,7 +363,7 @@ fun SettingsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Экспорт JSON",
+                            text = tr("Экспорт JSON", "Export JSON"),
                             color = DeckColors.OnAccent,
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.SemiBold,
@@ -301,7 +385,7 @@ fun SettingsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Восстановить",
+                            text = tr("Восстановить", "Restore"),
                             color = DeckColors.Foreground,
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.Medium,
@@ -330,12 +414,15 @@ fun SettingsScreen(
                     .clip(resetShape)
                     .background(DeckColors.SurfaceElevated)
                     .border(1.dp, DeckColors.Border, resetShape)
-                    .clickable { onUpdate(DeckSettings()) }
+                    .clickable {
+                        DeckI18n.applyMode(AppLanguages.AUTO)
+                        onUpdate(DeckSettings())
+                    }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Сбросить по умолчанию",
+                    text = tr("Сбросить по умолчанию", "Reset to defaults"),
                     color = DeckColors.Muted,
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Medium,
@@ -364,7 +451,7 @@ private fun TerminalPreviewCard(settings: DeckSettings) {
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
-            text = "ПРЕДПРОСМОТР",
+            text = tr("ПРЕДПРОСМОТР", "PREVIEW"),
             color = DeckColors.Muted,
             fontFamily = FontFamily.Monospace,
             fontSize = 10.sp,

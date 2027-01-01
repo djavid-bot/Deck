@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -111,6 +114,7 @@ fun AiAssistantScreen(
     fun submitQuestion(displayText: String, payloadText: String) {
         val cleanDisplay = displayText.trim()
         if (cleanDisplay.isEmpty() || isThinking) return
+        showConfig = false
         statusBanner = null
         val snapshotHistory = messages
         messages = messages + AiChatMessage(isUser = true, text = cleanDisplay)
@@ -136,6 +140,7 @@ fun AiAssistantScreen(
 
     fun analyzeTerminalError() {
         if (isThinking) return
+        showConfig = false
         scope.launch {
             val tail = withContext(Dispatchers.IO) { readRecentTerminalTail(50) }
             if (tail.isBlank()) {
@@ -211,7 +216,7 @@ fun AiAssistantScreen(
                 )
             }
 
-            if (messages.isNotEmpty()) {
+            if (messages.isNotEmpty() && !showConfig) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(7.dp))
@@ -251,47 +256,39 @@ fun AiAssistantScreen(
             }
         }
 
-        if (showConfig) {
-            AiConfigCard(
-                config = config,
-                showKeyText = showKeyText,
-                onToggleShowKey = { showKeyText = !showKeyText },
-                onChange = ::saveConfig,
-                onDone = { showConfig = false }
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val dbgShape = RoundedCornerShape(7.dp)
-            Box(
+        if (!showConfig) {
+            Row(
                 modifier = Modifier
-                    .clip(dbgShape)
-                    .background(DeckColors.Accent)
-                    .clickable(enabled = !isThinking, onClick = ::analyzeTerminalError)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "⚡ Разобрать ошибку",
-                    color = DeckColors.OnAccent,
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    maxLines = 1
+                val dbgShape = RoundedCornerShape(7.dp)
+                Box(
+                    modifier = Modifier
+                        .clip(dbgShape)
+                        .background(DeckColors.Accent)
+                        .clickable(enabled = !isThinking, onClick = ::analyzeTerminalError)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "⚡ Разобрать ошибку",
+                        color = DeckColors.OnAccent,
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        maxLines = 1
+                    )
+                }
+
+                QuickPathChip(
+                    label = if (attachTerminalContext) "Контекст терминала: вкл" else "+ Контекст терминала",
+                    selected = attachTerminalContext,
+                    onClick = { attachTerminalContext = !attachTerminalContext }
                 )
             }
-
-            QuickPathChip(
-                label = if (attachTerminalContext) "Контекст терминала: вкл" else "+ Контекст терминала",
-                selected = attachTerminalContext,
-                onClick = { attachTerminalContext = !attachTerminalContext }
-            )
         }
 
         Box(
@@ -334,82 +331,101 @@ fun AiAssistantScreen(
             )
         }
 
-        if (messages.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "Спроси задачу — получи готовую команду",
-                    color = DeckColors.Foreground,
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Или нажми «⚡ Разобрать ошибку», чтобы починить последний вывод",
-                    color = DeckColors.Muted,
-                    fontFamily = FontFamily.SansSerif,
-                    fontSize = 12.sp
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    QUICK_PROMPTS.forEach { sample ->
-                        val shape = RoundedCornerShape(9.dp)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(shape)
-                                .background(DeckColors.Surface)
-                                .border(1.dp, DeckColors.Border, shape)
-                                .clickable(enabled = !isThinking) { submitQuestion(sample, sample) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                        ) {
-                            Text(
-                                text = sample,
-                                color = DeckColors.Foreground,
-                                fontFamily = FontFamily.SansSerif,
-                                fontSize = 12.sp
-                            )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            when {
+                showConfig -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 12.dp)
+                    ) {
+                        AiConfigCard(
+                            config = config,
+                            showKeyText = showKeyText,
+                            onToggleShowKey = { showKeyText = !showKeyText },
+                            onChange = ::saveConfig,
+                            onDone = { showConfig = false }
+                        )
+                    }
+                }
+
+                messages.isEmpty() -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Спроси задачу — получи готовую команду",
+                            color = DeckColors.Foreground,
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            text = "Или нажми «⚡ Разобрать ошибку», чтобы починить последний вывод",
+                            color = DeckColors.Muted,
+                            fontFamily = FontFamily.SansSerif,
+                            fontSize = 12.sp
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        QUICK_PROMPTS.forEach { sample ->
+                            val shape = RoundedCornerShape(9.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(shape)
+                                    .background(DeckColors.Surface)
+                                    .border(1.dp, DeckColors.Border, shape)
+                                    .clickable(enabled = !isThinking) { submitQuestion(sample, sample) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = sample,
+                                    color = DeckColors.Foreground,
+                                    fontFamily = FontFamily.SansSerif,
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
                     }
                 }
-            }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .background(DeckColors.Background),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(messages, key = { it.id }) { msg ->
-                    AiMessageCard(
-                        message = msg,
-                        onRun = { cmd -> onRunCommand(cmd, true) },
-                        onInsert = { cmd -> onRunCommand(cmd, false) },
-                        onCopy = ::copyText
-                    )
-                }
-                if (isThinking) {
-                    item(key = "thinking") {
-                        Text(
-                            text = "Думаю...",
-                            color = DeckColors.Muted,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                        )
+
+                else -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(DeckColors.Background),
+                        contentPadding = PaddingValues(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(messages, key = { it.id }) { msg ->
+                            AiMessageCard(
+                                message = msg,
+                                onRun = { cmd -> onRunCommand(cmd, true) },
+                                onInsert = { cmd -> onRunCommand(cmd, false) },
+                                onCopy = ::copyText
+                            )
+                        }
+                        if (isThinking) {
+                            item(key = "thinking") {
+                                Text(
+                                    text = "Думаю...",
+                                    color = DeckColors.Muted,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -433,17 +449,25 @@ fun AiAssistantScreen(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 40.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(DeckColors.Background)
                     .border(1.dp, DeckColors.BorderStrong, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 9.dp)
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                contentAlignment = Alignment.CenterStart
             ) {
                 BasicTextField(
                     value = promptInput,
                     onValueChange = { promptInput = it },
                     maxLines = 4,
                     enabled = !isThinking,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focusState ->
+                            if (focusState.isFocused && showConfig) {
+                                showConfig = false
+                            }
+                        },
                     textStyle = TextStyle(
                         color = DeckColors.Foreground,
                         fontFamily = FontFamily.SansSerif,
@@ -469,6 +493,7 @@ fun AiAssistantScreen(
             val canSend = !isThinking && promptInput.isNotBlank()
             Box(
                 modifier = Modifier
+                    .heightIn(min = 40.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (canSend) DeckColors.Accent else DeckColors.SurfaceElevated)
                     .clickable(enabled = canSend) {
@@ -515,7 +540,7 @@ private fun AiConfigCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+            .padding(horizontal = 12.dp)
             .clip(shape)
             .background(DeckColors.Surface)
             .border(1.dp, DeckColors.BorderStrong, shape)
@@ -607,7 +632,7 @@ private fun AiCompactInput(
                 .clip(RoundedCornerShape(7.dp))
                 .background(DeckColors.Background)
                 .border(1.dp, DeckColors.Border, RoundedCornerShape(7.dp))
-                .padding(horizontal = 9.dp, vertical = 7.dp),
+                .padding(horizontal = 9.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BasicTextField(
@@ -646,11 +671,7 @@ private fun AiMessageCard(
     onCopy: (String) -> Unit
 ) {
     val shape = RoundedCornerShape(10.dp)
-    val bg = when {
-        message.isUser -> DeckColors.SurfaceElevated
-        message.isError -> DeckColors.Surface
-        else -> DeckColors.Surface
-    }
+    val bg = if (message.isUser) DeckColors.SurfaceElevated else DeckColors.Surface
     val border = if (message.isError) DeckColors.Error else DeckColors.Border
 
     Column(

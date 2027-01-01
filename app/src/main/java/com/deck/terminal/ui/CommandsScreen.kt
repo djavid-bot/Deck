@@ -47,6 +47,7 @@ import androidx.compose.ui.window.Dialog
 import com.deck.terminal.data.CommandCategories
 import com.deck.terminal.data.CommandMacro
 import com.deck.terminal.data.CommandRepository
+import com.deck.terminal.data.displayTitle
 import com.deck.terminal.ui.theme.DeckColors
 import java.util.UUID
 
@@ -368,7 +369,7 @@ private fun CommandCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = macro.title,
+                text = macro.displayTitle(),
                 color = DeckColors.Foreground,
                 fontFamily = FontFamily.SansSerif,
                 fontWeight = FontWeight.Medium,
@@ -459,7 +460,7 @@ private fun CommandEditorDialog(
     onDismiss: () -> Unit,
     onSave: (title: String, command: String, autoExecute: Boolean, category: String) -> Unit
 ) {
-    var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
+    var title by remember(initial) { mutableStateOf(initial?.displayTitle().orEmpty()) }
     var command by remember(initial) { mutableStateOf(initial?.command.orEmpty()) }
     var autoExecute by remember(initial) { mutableStateOf(initial?.autoExecute ?: true) }
     var category by remember(initial, defaultCategory) {
@@ -653,7 +654,7 @@ private fun DeleteCommandDialog(
                 fontSize = 16.sp
             )
             Text(
-                text = com.deck.terminal.data.tr("«${macro.title}» будет удалена из списка.", "${macro.title} will be removed."),
+                text = com.deck.terminal.data.tr("«${macro.displayTitle()}» будет удалена из списка.", "${macro.displayTitle()} will be removed."),
                 color = DeckColors.Muted,
                 fontSize = 13.sp
             )

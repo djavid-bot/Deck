@@ -25,6 +25,26 @@ object CommandCategories {
     }
 }
 
+private val DEFAULT_COMMAND_TITLES = listOf(
+    "Статус Git" to "Git status",
+    "Изменения (diff)" to "Changes (diff)",
+    "История коммитов" to "Commit log",
+    "Скачать ветку (pull)" to "Pull branch",
+    "Быстрый push" to "Quick push",
+    "Обновить пакеты" to "Upgrade packages",
+    "Установить пакет" to "Install package",
+    "Поиск пакета" to "Search package",
+    "Удалить пакет" to "Remove package",
+    "Список файлов" to "List files",
+    "Дерево каталога" to "Directory tree",
+    "Размер папок" to "Folder sizes",
+    "Поиск файла" to "Find file",
+    "Очистить экран" to "Clear screen",
+    "Свободное место" to "Disk space",
+    "Активные процессы" to "Active processes",
+    "Внешний IP" to "External IP"
+)
+
 data class CommandMacro(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
@@ -32,6 +52,11 @@ data class CommandMacro(
     val autoExecute: Boolean = true,
     val category: String = CommandCategories.SYSTEM
 )
+
+fun CommandMacro.displayTitle(): String {
+    val pair = DEFAULT_COMMAND_TITLES.firstOrNull { (ru, en) -> title == ru || title == en }
+    return if (pair != null) tr(pair.first, pair.second) else title
+}
 
 class CommandRepository(context: Context) {
 

@@ -62,6 +62,8 @@ internal fun FileEditorView(
     isLoading: Boolean,
     statusText: String?,
     smoothInput: Boolean = true,
+    canRun: Boolean = false,
+    onRun: (() -> Unit)? = null,
     onContentChange: (String) -> Unit,
     onBack: () -> Unit,
     onSave: () -> Unit
@@ -290,6 +292,9 @@ internal fun FileEditorView(
 
             Spacer(modifier = Modifier.weight(1f))
 
+            if (canRun && onRun != null) {
+                ToolbarIconButton(text = "▶", enabled = true, active = true, onClick = onRun)
+            }
             ToolbarIconButton(text = "↶", enabled = undoStack.isNotEmpty(), onClick = ::undo)
             ToolbarIconButton(text = "↷", enabled = redoStack.isNotEmpty(), onClick = ::redo)
             ToolbarIconButton(

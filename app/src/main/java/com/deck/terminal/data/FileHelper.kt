@@ -1,18 +1,25 @@
 package com.deck.terminal.data
 
+import android.content.Context
+import android.content.Intent
+import android.system.Os
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 private const val MAX_EDITABLE_BYTES = 512L * 1024L
+private val SCRIPT_EXTENSIONS = setOf("sh", "bash", "zsh", "py", "js", "mjs", "cjs", "rb", "pl")
 
 data class FileEntry(
     val file: File,
     val name: String,
     val isDirectory: Boolean,
     val sizeBytes: Long,
-    val lastModified: Long
+    val lastModified: Long,
+    val isExecutable: Boolean = false
 )
 
 fun loadDirectoryEntries(dir: File, showHidden: Boolean): List<FileEntry> {
@@ -21,12 +28,14 @@ fun loadDirectoryEntries(dir: File, showHidden: Boolean): List<FileEntry> {
         .asSequence()
         .filter { showHidden || !it.name.startsWith(".") }
         .map { file ->
+            val isDir = file.isDirectory
             FileEntry(
                 file = file,
                 name = file.name,
-                isDirectory = file.isDirectory,
-                sizeBytes = if (file.isDirectory) 0L else file.length(),
-                lastModified = file.lastModified()
+                isDirectory = isDir,
+                sizeBytes = if (isDir) 0L else file.length(),
+                lastModified = file.lastModified(),
+                isExecutable = !isDir && file.canExecute()
             )
         }
         .sortedWith(
@@ -52,17 +61,70 @@ fun readTextFileSafe(file: File): Result<String> = runCatching {
     bytes.toString(Charsets.UTF_8)
 }
 
+fun isRunnableFile(file: File): Boolean {
+    if (!file.isFile) return false
+    val ext = file.extension.lowercase(Locale.US)
+    return ext in SCRIPT_EXTENSIONS || file.canExecute()
+}
+
 fun buildTerminalCdCommand(dir: File, filesRoot: File): String {
-    val root = runCatching { filesRoot.canonicalFile }.getOrElse { filesRoot.absoluteFile }
-    val target = runCatching { dir.canonicalFile }.getOrElse { dir.absoluteFile }
-    val mappedPath = if (target.path == root.path || target.path.startsWith(root.path + File.separator)) {
-        val rel = target.relativeTo(root).path
-        if (rel.isEmpty()) "/data/data/com.termux/files" else "/data/data/com.termux/files/$rel"
-    } else {
-        target.absolutePath
+    val mappedPath = mapToTerminalPath(dir, filesRoot)
+    return "cd ${quoteShellArg(mappedPath)}"
+}
+
+fun buildTerminalRunCommand(file: File, filesRoot: File): String {
+    val parentDir = file.parentFile ?: filesRoot
+    val mappedDir = mapToTerminalPath(parentDir, filesRoot)
+    val quotedName = quoteShellArg(file.name)
+    val ext = file.extension.lowercase(Locale.US)
+    val runner = when (ext) {
+        "sh", "bash" -> "bash $quotedName"
+        "zsh" -> "zsh $quotedName"
+        "py" -> "python3 $quotedName"
+        "js", "mjs", "cjs" -> "node $quotedName"
+        "rb" -> "ruby $quotedName"
+        "pl" -> "perl $quotedName"
+        else -> "./$quotedName"
     }
-    val escaped = mappedPath.replace("'", "'\\''")
-    return "cd '$escaped'"
+    return "cd ${quoteShellArg(mappedDir)} &&$runner"
+}
+
+fun toggleFileExecutable(file: File, enable: Boolean): Result<Boolean> = runCatching {
+    if (!file.isFile) error("Права +x можно менять только у файлов")
+    val path = file.absolutePath
+    val mode = runCatching { Os.stat(path).st_mode and 0xFFF }.getOrNull()
+    if (mode != null) {
+        val nextMode = if (enable) mode or 0x49 else mode and 0x49.inv()
+        runCatching { Os.chmod(path, nextMode) }
+    } else {
+        file.setExecutable(enable, false)
+    }
+    val actual = file.canExecute()
+    if (actual != enable) {
+        error("В этой папке (например /sdcard) нельзя менять +x")
+    }
+    actual
+}
+
+fun shareFile(context: Context, file: File): Result<Unit> = runCatching {
+    if (!file.isFile || !file.canRead()) error("Нет доступа к файлу")
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val ext = file.extension.lowercase(Locale.US)
+    val mimeType = when (ext) {
+        "sh", "bash", "zsh", "py", "kt", "kts", "java", "js", "ts",
+        "json", "yml", "yaml", "toml", "md", "log", "conf", "ini", "env" -> "text/plain"
+        else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+    }
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = mimeType
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, file.name)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    val chooser = Intent.createChooser(sendIntent, "Поделиться: ${file.name}").apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(chooser)
 }
 
 fun formatDisplayPath(target: File, homeDir: File, filesRoot: File): String {
@@ -99,3 +161,16 @@ fun formatShortDate(millis: Long): String {
     if (millis <= 0L) return ""
     return SimpleDateFormat("dd.MM HH:mm", Locale.US).format(Date(millis))
 }
+
+private fun mapToTerminalPath(target: File, filesRoot: File): String {
+    val root = runCatching { filesRoot.canonicalFile }.getOrElse { filesRoot.absoluteFile }
+    val resolved = runCatching { target.canonicalFile }.getOrElse { target.absoluteFile }
+    return if (resolved.path == root.path || resolved.path.startsWith(root.path + File.separator)) {
+        val rel = resolved.relativeTo(root).path
+        if (rel.isEmpty()) "/data/data/com.termux/files" else "/data/data/com.termux/files/$rel"
+    } else {
+        resolved.absolutePath
+    }
+}
+
+private fun quoteShellArg(value: String): String = "'${value.replace("'", "'\\''")}'"

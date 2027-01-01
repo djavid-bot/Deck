@@ -58,6 +58,10 @@ import com.deck.terminal.data.isSameFile
 import com.deck.terminal.data.loadDirectoryEntries
 import com.deck.terminal.data.openAllFilesAccessSettings
 import com.deck.terminal.data.readTextFileSafe
+import com.deck.terminal.data.buildTerminalRunCommand
+import com.deck.terminal.data.isRunnableFile
+import com.deck.terminal.data.shareFile
+import com.deck.terminal.data.toggleFileExecutable
 import com.deck.terminal.ui.theme.DeckColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -228,6 +232,24 @@ fun FilesScreen(
         }
     }
 
+    fun saveAndRunCurrentFile() {
+        val target = editingFile ?: return
+        scope.launch {
+            if (hasUnsavedChanges) {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching { target.writeText(editorText, Charsets.UTF_8) }
+                }
+                if (saved.isFailure) {
+                    editorStatus = "Ошибка сохранения перед запуском"
+                    return@launch
+                }
+                originalText = editorText
+                refreshTick++
+            }
+            onOpenInTerminal(buildTerminalRunCommand(target, filesRoot))
+        }
+    }
+
     fun requestCloseEditor() {
         if (hasUnsavedChanges) {
             showUnsavedDialog = true
@@ -273,6 +295,8 @@ fun FilesScreen(
                 isLoading = editorLoading,
                 statusText = editorStatus,
                 smoothInput = smoothInput,
+                canRun = isRunnableFile(openFile),
+                onRun = ::saveAndRunCurrentFile,
                 onContentChange = {
                     editorText = it
                     if (editorStatus != null) editorStatus = null
@@ -493,6 +517,31 @@ fun FilesScreen(
                                             openFileInEditor(entry.file)
                                         }
                                     },
+                                    onRun = if (!entry.isDirectory && isRunnableFile(entry.file)) {
+                                        { onOpenInTerminal(buildTerminalRunCommand(entry.file, filesRoot)) }
+                                    } else null,
+                                    onToggleExecutable = if (!entry.isDirectory) {
+                                        {
+                                            scope.launch {
+                                                val res = withContext(Dispatchers.IO) {
+                                                    toggleFileExecutable(entry.file, !entry.isExecutable)
+                                                }
+                                                res.onSuccess { enabled ->
+                                                    statusBanner = if (enabled) "chmod +x: ${entry.name}" else "chmod -x: ${entry.name}"
+                                                    refreshTick++
+                                                }.onFailure { err ->
+                                                    statusBanner = err.message ?: "Не удалось изменить права"
+                                                }
+                                            }
+                                        }
+                                    } else null,
+                                    onShare = if (!entry.isDirectory) {
+                                        {
+                                            shareFile(context, entry.file).onFailure { err ->
+                                                statusBanner = err.message ?: "Не удалось поделиться файлом"
+                                            }
+                                        }
+                                    } else null,
                                     onRename = { renameTarget = entry },
                                     onDelete = { deleteTarget = entry }
                                 )
